@@ -284,7 +284,8 @@ results and redacted screenshots. Synthetic gold replay is supplemental, not pro
 ### QA-10 Receipt errors, uncertain upload and correction
 
 1. Exercise an unavailable model, provider rate limit and network loss during each analysis stage.
-2. Review a supported receipt, select a source account and explicitly press Save; verify the post-save summary.
+2. Review a supported receipt, select a source account and explicitly press Save; verify that the sheet
+   closes and the transfer list shows the created transfers.
    Interrupt upload; separately exercise a changed remote eTag and an acknowledged upload with
    local cache reconciliation failure using disposable test infrastructure where available.
 3. Close/reopen and recover using only the offered action. Reload online and count transfers and

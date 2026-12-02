@@ -127,9 +127,9 @@ test('blocks every dismissal path during upload', async ({ page }) => {
   await dragGrip(page, 100);
   await page.mouse.click(1, 1);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByTestId('add-transfer-success-status')).toBeVisible();
-  await page.getByTestId('add-transfer-close').click();
+  // Only the completed upload closes the sheet, returning to the transfer list.
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('route-transfers')).toBeVisible();
 });
 
 test('uses system fonts without requests and supports larger text and viewport rotation', async ({

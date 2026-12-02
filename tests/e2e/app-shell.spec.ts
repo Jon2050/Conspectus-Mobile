@@ -2378,18 +2378,9 @@ test('saves transfer happy path, transitions through upload states, and updates 
   await page.getByTestId('add-transfer-submit').click();
 
   await expect(page.locator('.toast-container')).toContainText('Transfer saved and uploaded.');
-  await expect(page.getByTestId('add-transfer-success-status')).toBeInViewport();
-  await expect
-    .poll(() =>
-      page.getByTestId('add-transfer-form').evaluate((form) => form.parentElement?.scrollTop ?? 0),
-    )
-    .toBe(0);
-  await expect(page.getByTestId('add-transfer-name')).toHaveValue('');
-  await expect(page.getByTestId('add-transfer-amount')).toHaveValue('');
-  await expect(page.getByTestId('add-transfer-from-account')).toHaveValue('');
-  await expect(page.getByTestId('add-transfer-to-account')).toHaveValue('');
-
-  await page.goto(appPath('#/transfers'));
+  // A completed save closes the sheet and returns to the refreshed transfer list.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/transfers$/u);
   await expect(page.getByRole('heading', { name: 'Transfers' })).toBeVisible();
   await expect(page.getByTestId('transfer-card-999')).toContainText('Happy Path E2E Transfer');
 

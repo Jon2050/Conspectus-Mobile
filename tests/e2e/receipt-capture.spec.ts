@@ -201,6 +201,12 @@ for (const legacy of [false, true]) {
   });
 }
 
+const expectReceiptSavedAndClosed = async (page: Page, message: string): Promise<void> => {
+  await expect(page.locator('.toast-container')).toContainText(message);
+  await expect(page.getByTestId('route-transfers')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+
 test('normalizes the long synthetic receipt to a bounded JPEG before provider handoff', async ({
   page,
 }) => {
@@ -613,16 +619,10 @@ test('uploads an existing photo through the picker and saves only after explicit
   await expect(page.getByTestId('receipt-activity')).toHaveCount(0);
   expect(await getLocalTransferWriteCallCount(page)).toBe(0);
   expect(await getGraphUploadCallCount(page)).toBe(0);
+  await expect(page.getByTestId('receipt-correction-hint')).toContainText('transfer list');
   await page.getByTestId('receipt-review-save').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
-  await expect(page.getByTestId('receipt-step-creation')).toHaveAttribute('data-state', 'complete');
-  await expect(page.getByTestId('receipt-saved-summary')).toContainText('Brot');
-  await expect(page.getByTestId('receipt-saved-summary')).toContainText('Conspectus Desktop');
-  const summarySize = await page
-    .getByTestId('receipt-saved-summary')
-    .evaluate((element) => ({ width: element.clientWidth, scrollWidth: element.scrollWidth }));
-  expect(summarySize.scrollWidth).toBeLessThanOrEqual(summarySize.width);
-  await page.screenshot({ path: `output/ap4/receipt-summary-${test.info().project.name}.png` });
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
+  await expect(page.getByTestId('receipt-saved-summary')).toHaveCount(0);
 
   expect(requests.catalogRequests).toHaveLength(0);
   expect(requests.completionRequests).toHaveLength(2);
@@ -650,7 +650,6 @@ test('uploads an existing photo through the picker and saves only after explicit
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(1);
 
-  await page.getByTestId('add-transfer-close').click();
   await page.locator('a[href="#/add"]').click();
   await expect(page.getByTestId('receipt-commit-success')).toHaveCount(0);
   await expect(page.getByTestId('receipt-photo-button')).toBeEnabled();
@@ -735,7 +734,7 @@ test('regroups named items with dynamic transfer buttons, recalculates amounts a
   expect(await getLocalTransferWriteCallCount(page)).toBe(0);
   expect(await getGraphUploadCallCount(page)).toBe(0);
   await page.getByTestId('receipt-review-save').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('2 transfers created');
+  await expectReceiptSavedAndClosed(page, '2 transfers created');
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(1);
 });
@@ -822,39 +821,11 @@ test('edits shared fields and grouped transfers and saves the reviewed batch onc
   });
   await page.getByTestId('receipt-review-save').click();
 
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('2 transfers created');
-  await expect(page.getByTestId('receipt-step-creation')).toHaveAttribute('data-state', 'complete');
+  await expectReceiptSavedAndClosed(page, '2 transfers created');
   await expect(page.locator('[data-testid*="receipt-review"]')).toHaveCount(0);
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(1);
-  const summary = page.getByTestId('receipt-saved-summary');
-  await expect(page.getByTestId('receipt-saved-context')).toHaveText(
-    'July 30, 2026 — Rewe korrigiert — Checking',
-  );
-  const items = summary.locator('li');
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toHaveText(
-    /Brot korrigiert \(Einkauf \/ Haushalt, Verbrauchsgüter, Reinigung\) — €4\.00/u,
-  );
-  await expect(items.nth(1)).toHaveText(
-    /Reiniger \(Einkauf \/ Haushalt, Verbrauchsgüter, Reinigung\) — €1\.00/u,
-  );
-  await expect(summary.locator('ul')).not.toContainText('July 30, 2026');
-  await expect(summary.locator('ul')).not.toContainText('Rewe korrigiert');
-  await expect(summary.locator('ul')).not.toContainText('Checking');
-  for (const width of [320, 390, 720]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await summary.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
-    );
-  }
-  await page.screenshot({
-    path: test.info().outputPath('receipt-shared-summary.png'),
-    fullPage: true,
-  });
-  await page.evaluate(() => {
-    window.location.hash = '#/transfers';
-  });
+  await expect(page.getByTestId('receipt-saved-summary')).toHaveCount(0);
   await expect(page.getByTestId('transfers-month-label')).toHaveText('July 2026');
   await expect(page.getByTestId('route-transfers')).toContainText('Brot');
   await expect(page.getByTestId('route-transfers')).toContainText('Reiniger');
@@ -910,7 +881,7 @@ test('reviews and corrects partial responses without any booking before Save', a
   await expect(page.getByTestId('receipt-review-save')).toBeEnabled();
   expect(await getGraphUploadCallCount(page)).toBe(0);
   await page.getByTestId('receipt-review-save').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('2 transfers created');
+  await expectReceiptSavedAndClosed(page, '2 transfers created');
   expect(requests.completionRequests).toHaveLength(2);
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(1);
@@ -1066,7 +1037,7 @@ test('starts again after a model-declared failure by closing and reopening Add',
   await expect(page.getByTestId('add-transfer-from-account')).toBeEnabled();
   await page.getByTestId('add-transfer-from-account').selectOption('11');
   await page.getByTestId('receipt-review-save').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
   expect(requests.completionRequests).toHaveLength(3);
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(1);
@@ -1116,7 +1087,7 @@ test('retries only exported bytes after a transport failure without another SQL 
   expect(requests.completionRequests).toHaveLength(2);
 
   await page.getByTestId('receipt-upload-retry').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(2);
   expect(requests.completionRequests).toHaveLength(2);
@@ -1168,7 +1139,7 @@ test('keeps byte-only retry visible when connectivity is lost during upload', as
   await page.context().setOffline(false);
   await expect(page.getByTestId('receipt-upload-retry')).toBeEnabled();
   await page.getByTestId('receipt-upload-retry').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
   expect(await getGraphUploadCallCount(page)).toBe(2);
   expect(requests.completionRequests).toHaveLength(2);
@@ -1219,7 +1190,7 @@ test('refreshes an eTag conflict and waits for an explicit revalidated batch ret
   await expect(page.locator('[data-testid*="receipt-review"]')).toHaveCount(0);
 
   await page.getByTestId('receipt-conflict-retry').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
   expect(await getLocalTransferWriteCallCount(page)).toBe(2);
   expect(await getGraphUploadCallCount(page)).toBe(2);
   expect(requests.completionRequests).toHaveLength(2);
@@ -1344,7 +1315,7 @@ for (const pickerReturnsDuringRefresh of [false, true]) {
     await expect(page.getByTestId('receipt-review-save')).toBeEnabled();
     expect(await getGraphUploadCallCount(page)).toBe(0);
     await page.getByTestId('receipt-review-save').click();
-    await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+    await expectReceiptSavedAndClosed(page, '1 transfer created');
     expect(requests.completionRequests).toHaveLength(2);
     expect(await getGraphUploadCallCount(page)).toBe(1);
   });
@@ -1437,5 +1408,5 @@ test('highlights and scrolls to the source account combobox when clicking save w
 
   // And now saving succeeds
   await page.getByTestId('receipt-review-save').click();
-  await expect(page.getByTestId('receipt-commit-success')).toContainText('1 transfer created');
+  await expectReceiptSavedAndClosed(page, '1 transfer created');
 });

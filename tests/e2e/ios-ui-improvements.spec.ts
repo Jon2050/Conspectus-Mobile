@@ -59,7 +59,10 @@ test('defaults manual accounts by type, preserves the draft and restores default
   await expect(from).toHaveValue('3');
   await expect(to).toHaveValue('2');
   await page.getByTestId('add-transfer-submit').click();
-  await expect(page.getByTestId('add-transfer-success-status')).toBeVisible();
+  await expect(page.getByTestId('route-transfers')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Add', exact: true }).click();
+  await expect(page.getByTestId('add-transfer-name')).toHaveValue('');
   await expect(from).toHaveValue('1');
   await expect(to).toHaveValue('2');
 });

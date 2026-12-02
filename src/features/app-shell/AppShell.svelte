@@ -340,6 +340,16 @@
     void addTransferSaveController.resolveConflict($_, pendingTransferIsOffline);
   };
 
+  // Uploads publish "synced" before the session is released, so re-check writability once idle.
+  let databaseSessionIdleRevision = 0;
+  const unsubscribeDatabaseSessionIdle = appDatabaseSession.subscribeIdle(() => {
+    databaseSessionIdleRevision += 1;
+  });
+  $: canCreateTransfer =
+    databaseSessionIdleRevision >= 0 &&
+    $syncStateStore.state === 'synced' &&
+    appDatabaseSession.isWritable();
+
   $: addTransferDatabaseIsReady =
     selectedBinding !== null &&
     $syncStateStore.state !== 'idle' &&
@@ -536,6 +546,7 @@
     editController?.invalidate();
     unsubscribeAddTransferSaveController();
     unsubscribeReceiptCommitController();
+    unsubscribeDatabaseSessionIdle();
     unsubscribeSelectedBinding();
     appShellIsMounted = false;
     refreshController.dispose();
@@ -768,7 +779,7 @@
           {resolveReceiptCommitIdentity}
           {networkStateStore}
           canOpenPanel={addTransferDatabaseIsReady}
-          canCreateTransfer={$syncStateStore.state === 'synced' && appDatabaseSession.isWritable()}
+          {canCreateTransfer}
         />
       {:else if SettingsComponent !== null}
         <svelte:component
