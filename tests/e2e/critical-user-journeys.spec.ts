@@ -128,8 +128,9 @@ test('@smoke critical journey: adds a transfer and observes updated transfers an
   expect(await getGraphUploadCallCount(page)).toBe(1);
   expect(await getLocalTransferWriteCallCount(page)).toBe(1);
 
-  await page.getByTestId('add-transfer-close').click();
-  await page.getByRole('link', { name: 'Transfers' }).click();
+  // A completed save closes the sheet and shows the refreshed transfer list.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('route-transfers')).toBeVisible();
   await expect(page.getByTestId('transfer-card-999')).toContainText('Release Gate Transfer');
 
   await page.getByRole('link', { name: 'Accounts' }).click();
@@ -139,6 +140,26 @@ test('@smoke critical journey: adds a transfer and observes updated transfers an
   await expect(
     page.locator('[data-testid^="account-amount-"][data-account-id="4"]'),
   ).toHaveAttribute('data-amount-cents', '1550');
+});
+
+test('adds consecutive transfers, returning to the transfer list after each save', async ({
+  page,
+}) => {
+  await installWritableJourneyState(page);
+  await page.goto(appPath('#/transfers'));
+  for (const [index, name] of ['First Transfer', 'Second Transfer'].entries()) {
+    await page.getByRole('link', { name: 'Add', exact: true }).click();
+    await expect(page.getByTestId('add-transfer-date')).toBeVisible();
+    await expect(page.getByTestId('add-transfer-name')).toHaveValue('');
+    await fillValidTransfer(page, name, '1000');
+    await expect(page.getByTestId('add-transfer-submit')).toBeEnabled();
+    await page.getByTestId('add-transfer-submit').click();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('route-transfers')).toBeVisible();
+    expect(await getGraphUploadCallCount(page)).toBe(index + 1);
+    expect(await getLocalTransferWriteCallCount(page)).toBe(index + 1);
+  }
 });
 
 test('@smoke critical journey: retries a failed upload without repeating the local write', async ({

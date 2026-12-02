@@ -8,7 +8,6 @@
     appCategoryQueryService,
     PRIMARY_INCOME_ACCOUNT_TYPE_ID,
     PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID,
-    type CreateTransferInput,
   } from '@db';
   import {
     appSyncStateStore,
@@ -95,10 +94,10 @@
 
   let isOpen = true;
   let componentHasMounted = false;
+  let componentIsDestroyed = false;
   let hasRequestedOptionsLoad = false;
   let formElement: HTMLFormElement | null = null;
   let receiptSetupError: ReceiptTransferPreparationError | null = null;
-  let receiptSummary: readonly CreateTransferInput[] = [];
   let optionsState: AddTransferOptionsState = controller.getState();
   let defaultAccountsApplied = false;
   let saveState: AddTransferSaveState = saveController.getState();
@@ -246,14 +245,6 @@
     clearFieldHighlights(formElement);
   };
 
-  const resetSuccessfulSave = (): void => {
-    if (saveController.getState().phase === 'saved') {
-      fields = createInitialFormFields();
-      defaultAccountsApplied = false;
-      applyDefaultAccounts();
-    }
-  };
-
   const scrollFormToTop = async (): Promise<void> => {
     await tick();
     formElement?.parentElement?.scrollTo({ top: 0, behavior: 'auto' });
@@ -271,12 +262,7 @@
     }
     const result = await saveController.submit(fields, optionsState, $_, isOffline);
     validationErrors = [...result.validationErrors];
-    const saveCompleted = saveController.getState().phase === 'saved';
-    resetSuccessfulSave();
-    if (saveCompleted) {
-      clearFieldHighlights(formElement);
-      await scrollFormToTop();
-    } else if (validationErrors.length > 0) {
+    if (validationErrors.length > 0) {
       const invalidKeys = getInvalidAddTransferFields(
         fields,
         optionsState.fromAccountOptions,
@@ -295,11 +281,6 @@
 
   const handleRetry = async (): Promise<void> => {
     await saveController.retry($_, isOffline);
-    const saveCompleted = saveController.getState().phase === 'saved';
-    resetSuccessfulSave();
-    if (saveCompleted) {
-      await scrollFormToTop();
-    }
   };
 
   const handleResolveConflict = async (): Promise<void> => {
@@ -334,7 +315,6 @@
     }
 
     clearValidation();
-    receiptSummary = [];
     receiptCommitController.reset();
     receiptPreparationController.beginRun();
     void receiptCaptureController.capture(file);
@@ -398,7 +378,6 @@
       return;
     }
     clearFieldHighlights(formElement);
-    receiptSummary = commands;
     receiptCaptureController?.reset();
     receiptAnalysisController?.reset();
     await receiptCommitController.commit(commands, createReceiptCommitContext(), $_);
@@ -470,7 +449,11 @@
     receiptPreparationController.refreshOptions(nextState);
   });
   const unsubscribeSaveController = saveController.subscribe((nextState) => {
+    const isNewSave = nextState.phase === 'saved' && saveState.phase !== 'saved';
     saveState = nextState;
+    if (isNewSave) {
+      void closeAfterSuccessfulSave();
+    }
   });
   const unsubscribeReceiptCaptureController =
     receiptCaptureController?.subscribe((nextState) => {
@@ -498,11 +481,15 @@
     },
   );
   const unsubscribeReceiptCommitController = receiptCommitController.subscribe((nextState) => {
+    const isNewSave = nextState.phase === 'saved' && receiptCommitState.phase !== 'saved';
     receiptCommitState = nextState;
     if (nextState.phase === 'saved') {
       receiptPreparationController.markCommitted();
       receiptCaptureController?.reset();
       receiptAnalysisController?.reset();
+      if (isNewSave) {
+        void closeAfterSuccessfulSave();
+      }
     } else if (
       [
         'upload_failed',
@@ -561,6 +548,15 @@
     }
   };
 
+  // A completed save returns to the transfer list; the success toast confirms the booking.
+  async function closeAfterSuccessfulSave(): Promise<void> {
+    // Let the busy flags derived from the previous upload phase settle before closing.
+    await tick();
+    if (componentIsDestroyed) return;
+    validationErrors = [];
+    handleClose();
+  }
+
   const handleReopen = (): void => {
     saveController.reset();
     isOpen = true;
@@ -600,6 +596,7 @@
   });
 
   onDestroy(() => {
+    componentIsDestroyed = true;
     unsubscribeController();
     unsubscribeSaveController();
     unsubscribeReceiptCaptureController();
@@ -659,8 +656,6 @@
           {saveState}
           {remoteCommitRecoveryIsRequired}
           {validationErrors}
-          {receiptSummary}
-          {optionsState}
           {retryReceiptUpload}
           {resolveReceiptConflict}
           {retryReceiptAfterConflict}

@@ -172,7 +172,7 @@
           "remote_commit_recovery_failed": "The transfers are saved to OneDrive, but the verified local refresh failed. Do not save them again."
         }
       },
-      "correction": "Check the date, merchant, amounts and categories. To correct a booking, close the mobile app, edit the database in Conspectus Desktop, then reopen and refresh the mobile app. Do not use both apps on this database at the same time.",
+      "correction": "Check the date, merchant, amounts and categories before saving. You can also correct mistakes later by editing the transfers in the transfer list.",
       "imageGuidance": "Use a sharp photo of the entire receipt with a readable date and total. For HEIC decoding problems, select a JPEG instead. Very long receipts and high-resolution photos may be unreadable or exceed device memory.",
       "review": {
         "items": "Assigned items ({count})",

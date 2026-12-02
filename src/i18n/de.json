@@ -172,7 +172,7 @@
           "remote_commit_recovery_failed": "Die Transfers sind in OneDrive gespeichert, aber die geprüfte lokale Aktualisierung ist fehlgeschlagen. Speichere sie nicht erneut."
         }
       },
-      "correction": "Prüfe Datum, Händler, Beträge und Kategorien. Zur Korrektur schließe die Mobile-App, bearbeite die Datenbank in Conspectus Desktop und öffne und aktualisiere danach die Mobile-App. Nutze beide Apps nicht gleichzeitig mit dieser Datenbank.",
+      "correction": "Prüfe vor dem Speichern Datum, Händler, Beträge und Kategorien. Fehler kannst du auch nachträglich in der Transferliste korrigieren und die Transfers anpassen.",
       "imageGuidance": "Fotografiere den gesamten Beleg scharf mit lesbarem Datum und Gesamtbetrag.",
       "review": {
         "items": "Zugeordnete Artikel ({count})",

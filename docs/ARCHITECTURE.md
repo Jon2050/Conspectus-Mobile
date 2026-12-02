@@ -319,8 +319,9 @@ Temporary same-context options loading suspends saving. Options errors disable S
 the draft; session replacement invalidates it. Catalog and completion failures never retry models
 automatically; known data remains available for manual review or a deliberate fresh capture.
 
-Saving requires the explicit review Save action. A transient post-save summary shows
-the booked fields and directs corrections to Desktop with Mobile closed. No cross-run duplicate
+Saving requires the explicit review Save action. A completed save, manual or receipt, closes the Add
+sheet and returns to the transfer list; the receipt information panel asks for review before saving
+and points to editing saved transfers in the transfer list. No cross-run duplicate
 detector or persistent receipt fingerprint is claimed. The image limits bound source/output bytes and output
 dimensions, not peak decoder memory or OCR legibility. Provider and physical-device qualification
 are tracked separately in [the AP4 evidence record](reviews/2026-10-20-ap4-receipt-qualification.md).

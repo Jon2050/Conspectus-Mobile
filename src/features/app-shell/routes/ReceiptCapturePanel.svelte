@@ -74,6 +74,9 @@
     <p class="add-transfer-form__receipt-hint" data-testid="receipt-semantic-risk">
       {$_('addTransfer.receipt.semanticRisk')}
     </p>
+    <p class="add-transfer-form__receipt-hint" data-testid="receipt-correction-hint">
+      {$_('addTransfer.receipt.correction')}
+    </p>
   </details>
   {#if useAndroidSourceMenu}
     <input
