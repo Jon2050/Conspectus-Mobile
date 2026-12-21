@@ -55,7 +55,7 @@ The local source review found no blocking task-related defects. The most complex
 between browser registration/discovery, the native activation helper, and the Svelte UI controller.
 That division keeps worker-state transitions separate from UI retry/deadline state.
 
-An additional static review used the [agy-review skill](../../.agents/skills/agy-review/SKILL.md),
+An additional static review used the [review skill](../../.agents/skills/review/SKILL.md) (formerly `agy-review`),
 model `gemini-3.8-flash-high`, effort `high`, in one completed round. Conversation:
 `3bb26246-af95-4136-b681-65213bf713d1`. It reported no actionable findings and assessed the separation
 as cohesive and maintainable. There were no findings to accept, partially accept, or reject.

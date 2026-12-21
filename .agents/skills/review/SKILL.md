@@ -1,13 +1,15 @@
 ---
-name: agy-review
-description: Review Conspectus-Mobile code changes or implementation plans with the Antigravity CLI (agy), checking correctness, architecture, data safety, and maintainability. Use for requested agy or external reviews and as a supplement to an independent code or plan review.
+name: review
+description: Review Conspectus-Mobile code changes or implementation plans with the Antigravity CLI (agy) by default, falling back to OpenCode (opencode) if agy is unavailable, checking correctness, architecture, data safety, and maintainability. Use for requested external reviews and as a supplement to an independent code or plan review.
 ---
 
-# Agy Review for Conspectus-Mobile
+# Review for Conspectus-Mobile
 
-Use Antigravity as an additional reviewer. Perform your own source or plan review first and
-evaluate its findings independently. External findings are engineering input, not proof of
-correctness or release approval.
+Use Antigravity (`agy`) as the default additional reviewer, and fall back to OpenCode (`opencode`)
+only when `agy` is unavailable (e.g., quota/rate limit, auth failure, unavailable pinned model,
+network/policy failure, or timeout). Perform your own source or plan review first and evaluate its
+findings independently. External findings are engineering input, not proof of correctness or release
+approval.
 
 Repository links below are relative to this skill directory. Resolve CLI paths from the repository
 root. Follow [AGENTS.md](../../../AGENTS.md), [README.md](../../../README.md),
@@ -74,11 +76,19 @@ specific disposable directory created for this review.
 
 ## Select and invoke the reviewer
 
-Check the installed `agy --help` and run `agy models` from the isolated directory. Select the
-latest suitable available `-high` model and use `--effort high`; record the exact model ID. If that
-selection is ambiguous, use the listing's supported model metadata rather than guessing from
-names. If discovery fails, use an explicitly configured, verified available model or report the
-external review as unavailable. Do not silently fall back to a historical model ID.
+Use `agy` by default with the pinned model and reasoning settings below; fall back to `opencode`
+only if `agy` is unavailable, and record the reason for any fallback.
+
+| Backend  | Fixed model                                                    | Reasoning       | Review mode    |
+| -------- | -------------------------------------------------------------- | --------------- | -------------- |
+| agy      | `gemini-helium-high` (Gemini Helium (High))                    | `--effort high` | `--mode plan`  |
+| opencode | `opencode/deepseek-v4.1-flash-free` (DeepSeek V4.1 Flash Free) | `--variant max` | `--agent plan` |
+
+Check the installed CLI's help and catalog from the isolated directory (`agy models`, or for the
+fallback `opencode run --help` and `opencode models opencode --verbose`). Verify that `agy` lists
+`gemini-helium-high` and supports `--effort high` (or that OpenCode's DeepSeek metadata includes
+the `max` variant). Do not silently fall back to another model ID. If neither backend is
+available, report the external review as unavailable.
 
 Read [the prompt templates](references/review-prompts.md) and fill in the selected mode, exact
 scope, task requirements, optional extra focus, and evidence. Let the reviewer inspect the isolated
@@ -87,12 +97,16 @@ repository directly; do not paste a large diff into the prompt.
 Run from the snapshot directory in PowerShell, using a prompt variable containing actual newlines:
 
 ```powershell
-agy --mode plan --model <MODEL-ID> --effort high --print-timeout 15m -p $reviewPrompt
+# Default reviewer:
+agy --mode plan --model gemini-helium-high --effort high --print-timeout 15m -p $reviewPrompt
+# Fallback only if agy is unavailable (enforce a 15-minute timeout at caller level):
+opencode run --agent plan --model opencode/deepseek-v4.1-flash-free --variant max --format json $reviewPrompt
 ```
 
-Keep `--mode plan` immediately after `agy`. Never use edit modes or
-`--dangerously-skip-permissions`. A timeout, tool failure, or incomplete answer is an incomplete
-review, not an approval. Do not run an external review just to validate installation of this skill.
+Keep `--mode plan` immediately after `agy`. Never use edit modes, `--agent build`, or
+`--dangerously-skip-permissions`. For OpenCode, capture the session ID from JSON events for
+explicit follow-up. A timeout, tool failure, or incomplete answer is an incomplete review, not an
+approval. Do not run an external review just to validate installation of this skill.
 
 ## Triage and optional re-review
 
@@ -113,11 +127,15 @@ implementation or plan-editing task:
    need relevant formatting/reference checks. Plan-only edits do not require application tests.
 3. Refresh and verify the isolated snapshot from the updated target before re-review. Do not layer
    changes onto a snapshot the reviewer altered.
-4. Prefer `--conversation <ID>` when a review conversation ID is available. Otherwise use `-c`
-   only if the most recent session is verified to be this review. Keep the same model and effort:
+4. Prefer `--conversation <ID>` for `agy` when a review conversation ID is available; otherwise
+   use `-c` only if the most recent session is verified to be this review. For an OpenCode fallback
+   review, pass the captured explicit `--session <REVIEW-SESSION-ID>`. Keep the same backend, model,
+   and reasoning setting:
 
    ```powershell
-   agy --mode plan --conversation <REVIEW-ID> --model <MODEL-ID> --effort high --print-timeout 15m -p $followupPrompt
+   agy --mode plan --conversation <REVIEW-ID> --model gemini-helium-high --effort high --print-timeout 15m -p $followupPrompt
+   # For an OpenCode fallback review:
+   opencode run --agent plan --model opencode/deepseek-v4.1-flash-free --variant max --format json --session <REVIEW-SESSION-ID> $followupPrompt
    ```
 
 5. Re-review accepted fixes and report only unresolved or new findings. Stop when blocking findings
