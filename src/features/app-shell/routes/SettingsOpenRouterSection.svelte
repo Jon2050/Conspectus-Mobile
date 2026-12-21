@@ -3,6 +3,8 @@
   import { onDestroy } from 'svelte';
   import { _ } from 'svelte-i18n';
 
+  import type { OpenRouterModelOption, OpenRouterReasoningEffort } from '@openrouter';
+
   import type {
     SettingsOpenRouterController,
     SettingsOpenRouterState,
@@ -30,6 +32,29 @@
 
   const handleTransferModelChange = (event: Event): void => {
     controller.selectTransferModel((event.currentTarget as HTMLSelectElement).value);
+  };
+
+  const handleVisionReasoningChange = (event: Event): void => {
+    controller.selectVisionReasoningEffort(
+      (event.currentTarget as HTMLSelectElement).value as OpenRouterReasoningEffort,
+    );
+  };
+
+  const handleTransferReasoningChange = (event: Event): void => {
+    controller.selectTransferReasoningEffort(
+      (event.currentTarget as HTMLSelectElement).value as OpenRouterReasoningEffort,
+    );
+  };
+
+  const formatModelLabel = (model: OpenRouterModelOption): string => {
+    if (
+      !model.paid ||
+      model.blendedCostPerMillion === undefined ||
+      model.intelligenceIndex === undefined
+    ) {
+      return model.name;
+    }
+    return `${model.name} ($${model.blendedCostPerMillion.toFixed(3)}/1M · AA ${Math.round(model.intelligenceIndex)})`;
   };
 
   const handleTransferRulesInput = (event: Event): void => {
@@ -193,9 +218,7 @@
     >
       <option value="">{$_('settings.openRouter.models.placeholder')}</option>
       {#each state.visionModels as model (model.id)}
-        <option value={model.id}>
-          {model.name}{model.paid ? ` (${$_('settings.openRouter.models.paid')})` : ''}
-        </option>
+        <option value={model.id}>{formatModelLabel(model)}</option>
       {/each}
     </select>
     {#if state.catalogStatus === 'ready' && state.visionModels.length === 0}
@@ -204,6 +227,25 @@
       </p>
     {/if}
   </div>
+
+  {#if state.catalogStatus === 'ready' && state.visionReasoningOptions.length > 0}
+    <div class="openrouter-settings__field">
+      <label for="openrouter-vision-reasoning">
+        {$_('settings.openRouter.models.visionReasoningLabel')}
+      </label>
+      <select
+        id="openrouter-vision-reasoning"
+        class="app-input"
+        data-testid="openrouter-vision-reasoning"
+        value={state.selectedVisionReasoningEffort ?? ''}
+        on:change={handleVisionReasoningChange}
+      >
+        {#each state.visionReasoningOptions as effort (effort)}
+          <option value={effort}>{$_(`settings.openRouter.reasoning.${effort}`)}</option>
+        {/each}
+      </select>
+    </div>
+  {/if}
 
   <div class="openrouter-settings__field">
     <label for="openrouter-transfer-model">{$_('settings.openRouter.models.transferLabel')}</label>
@@ -217,9 +259,7 @@
     >
       <option value="">{$_('settings.openRouter.models.placeholder')}</option>
       {#each state.transferModels as model (model.id)}
-        <option value={model.id}>
-          {model.name}{model.paid ? ` (${$_('settings.openRouter.models.paid')})` : ''}
-        </option>
+        <option value={model.id}>{formatModelLabel(model)}</option>
       {/each}
     </select>
     {#if state.catalogStatus === 'ready' && state.transferModels.length === 0}
@@ -228,6 +268,25 @@
       </p>
     {/if}
   </div>
+
+  {#if state.catalogStatus === 'ready' && state.transferReasoningOptions.length > 0}
+    <div class="openrouter-settings__field">
+      <label for="openrouter-transfer-reasoning">
+        {$_('settings.openRouter.models.transferReasoningLabel')}
+      </label>
+      <select
+        id="openrouter-transfer-reasoning"
+        class="app-input"
+        data-testid="openrouter-transfer-reasoning"
+        value={state.selectedTransferReasoningEffort ?? ''}
+        on:change={handleTransferReasoningChange}
+      >
+        {#each state.transferReasoningOptions as effort (effort)}
+          <option value={effort}>{$_(`settings.openRouter.reasoning.${effort}`)}</option>
+        {/each}
+      </select>
+    </div>
+  {/if}
 
   {#if state.catalogStatus === 'ready'}
     <div class="openrouter-settings__field" data-testid="openrouter-transfer-prompt-field">

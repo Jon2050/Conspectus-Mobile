@@ -18,6 +18,7 @@ export type {
   OpenRouterChatTextContent,
 } from './chatCompletionClient';
 export {
+  OPENROUTER_INTELLIGENCE_BENCHMARKS_URL,
   OPENROUTER_USER_MODELS_URL,
   OpenRouterCatalogError,
   createOpenRouterModelCatalogClient,
@@ -32,8 +33,9 @@ export {
   parseOpenRouterCompatibleModelCatalog,
 } from './modelCatalog';
 export type { OpenRouterCompatibleModelCatalog, OpenRouterModelOption } from './modelCatalog';
-export { resolveOpenRouterReasoning } from './reasoning';
+export { getSelectableOpenRouterReasoningEfforts, resolveOpenRouterReasoning } from './reasoning';
 export type {
   OpenRouterReasoningConfiguration,
   OpenRouterReasoningCapabilities,
+  OpenRouterReasoningEffort,
 } from './reasoning';

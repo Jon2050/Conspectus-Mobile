@@ -68,8 +68,8 @@ Scope:
 - Store the OpenRouter API key, two independently selected model IDs, and editable/resettable
   receipt-item grouping rules locally per active Microsoft account; keep both complete stage prompts
   app-owned and populate both model comboboxes from current OpenRouter catalog, pricing, modality,
-  metadata without an intelligence-score or canonical-version requirement. Both lists additionally
-  offer the explicit paid Muse Spark 1.3 Contributor option, marked as paid.
+  and benchmark metadata (free models without an intelligence-score requirement; paid models
+  filtered by Artificial Analysis index >= 35 and 5:1 blended cost <= $0.15/1M tokens).
 - Keep both model comboboxes empty and disabled until the API key passes an authenticated catalog
   request; fetch a fresh catalog whenever Settings is opened and clear any saved role selection
   that a successful refresh proves no longer meets its free/capability criteria.

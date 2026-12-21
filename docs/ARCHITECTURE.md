@@ -132,31 +132,35 @@ with the current default requires the user's explicit Reset action (or configura
 
 The Settings catalog contract is:
 
-1. Send the key only in the `Authorization` header of a bodyless, no-store request to OpenRouter's
-   authenticated `/api/v1/models/user` endpoint. This account-filtered endpoint keeps the user's
-   OpenRouter provider preferences, privacy settings, and guardrails effective.
-2. Bound the catalog GET and response body by a 30-second deadline, with caller cancellation and
-   no automatic retry. No intelligence benchmark request, score threshold or canonical-version
-   match is required. A failed catalog load does not invalidate saved selections.
-3. Offer receipt extraction only from current `:free` catalog variants with image input, exclusively text output, zero prompt and
-   completion prices, and no nonzero request or image surcharge. Append the explicit paid
-   option `meta/muse-spark-1.3-contributor` once, even if absent from a successfully loaded catalog.
-   Mark it as paid in Settings; it is never auto-selected. Prefer its live reasoning metadata,
-   otherwise use the verified minimum active effort `minimal`. This manual addition is not a
-   provider-availability or account-policy guarantee and is unavailable while catalog validation fails.
-4. Offer transfer derivation only from current `:free` catalog variants with text input and exclusively text output, zero prompt and
-   completion prices and no nonzero request surcharge. Structured-output support is not required.
-   Append the same explicit paid Muse option once after the free choices, with the same paid label
-   and reasoning metadata/fallback as the vision role. It remains a deliberate independent selection.
-   Exclude the confirmed harness-restricted `thinkingmachines/inkling:free` and
-   `thinkingmachines/inkling-small:free` variants. Current catalog/endpoint metadata do not expose
-   that restriction as a capability, so this is a narrow explicit exclusion based on their 403s.
-   Dynamic options in both roles exclude all additional output modalities. Audio generators can
-   declare zero prompt/completion prices while still billing generated audio; text prices alone
-   are insufficient. No intelligence threshold or exact canonical-version join is reintroduced.
-5. Keep the two selections independent and allow the same eligible model in both roles. A successful
-   refresh removes a saved role selection that is no longer eligible without choosing a replacement.
-   Authentication, network, parse, and provider failures disable the controls but do not prove the
+1. Send the key only in the `Authorization` header of bodyless, no-store requests to OpenRouter's
+   authenticated `/api/v1/models/user` and `/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence`
+   endpoints. They start in parallel and share a 5-second whole-load deadline, with caller
+   cancellation and no automatic retry. A failed `/api/v1/models/user` load fails Settings validation
+   without invalidating saved selections. If only `/api/v1/benchmarks` fails, times out, or returns
+   an invalid payload after `/api/v1/models/user` succeeds, Settings degrades to showing eligible
+   `:free` models only and preserves any saved paid model selection until benchmarks load again
+   (key replacement drops the previous key's capability snapshot for preserved models).
+2. Offer receipt extraction from current `:free` catalog variants with image input, exclusively text
+   output, zero prompt and completion prices, and no nonzero request or image surcharge (no
+   intelligence benchmark requirement). Also append paid models meeting all of: non-router/non-alias
+   ID without variant suffixes (`:free`, `:batch`, `:tee`, `:exacto`, `:nitro`, `:floor`, `:extended`,
+   `:online`, `:thinking`), image input, exclusively text output, zero/absent request and image
+   surcharge, finite non-negative prompt/completion prices (not both zero), exact `canonical_slug`
+   join to an unambiguous Artificial Analysis `intelligence_index >= 35`, and 5:1 blended cost
+   `((5 * prompt + completion) * 1_000_000) / 6 <= 0.15` USD per 1M tokens.
+3. Offer transfer derivation under the same free and filtered-paid rules, requiring text input
+   instead of image input (image surcharge is only gated on vision). Structured-output support is not
+   required. Exclude the confirmed harness-restricted `thinkingmachines/inkling:free` and
+   `thinkingmachines/inkling-small:free` variants. Dynamic options in both roles exclude all
+   additional output modalities.
+4. Show blended cost per 1M tokens and the Artificial Analysis index next to paid model options in
+   Settings without displaying the weighting ratio. Do not show those metrics for free models.
+5. Keep the two model selections and their reasoning-level choices independent and allow the same
+   eligible model in both roles. For each selected model with declared `supportedEfforts`, offer up
+   to the lowest three supported levels (starting with `none` only when `mandatory` is `false`),
+   defaulting to the lowest available level. A successful authoritative refresh removes a saved role
+   selection that is no longer eligible without choosing a replacement. Authentication, network,
+   parse, and provider failures on `/api/v1/models/user` disable the controls without proving the
    saved selection invalid.
 
 The key is write-only in the UI after successful validation: the app displays only a fixed configured
@@ -191,9 +195,10 @@ Receipt analysis is an abortable, two-stage feature workflow behind typed OpenRo
 Both stages use the reasoning capabilities saved on a successful Settings catalog load/model
 selection, independently bound to each role/model within the account/key settings record. A new
 validated key or catalog replaces both capability snapshots; changing a model replaces its snapshot.
-Late catalog responses cannot cross account/request boundaries. Both stages choose the lowest
-positive advertised effort and explicitly enable reasoning, including after an app restart. Without
-advertised active efforts they disable optional reasoning and retain fixed mandatory reasoning.
+Late catalog responses cannot cross account/request boundaries. For models with declared
+`supportedEfforts`, Settings exposes up to the lowest three levels (starting with `none` only when
+optional) and defaults to the lowest level (`none` disables reasoning with `enabled: false`). Without
+advertised efforts they disable optional reasoning and retain fixed mandatory reasoning.
 Token-budget support alone does not declare a minimum active effort/budget. A model without
 reasoning capabilities receives no invented reasoning parameter. Legacy selections lacking metadata remain usable
 without a Settings visit. Unknown or damaged capabilities leave the provider default untouched:
@@ -292,9 +297,10 @@ whole-response completion deadline. Availability is diagnosed by the actual requ
 or explicit model/endpoint-unavailable types map to a localized role-specific Settings hint.
 Authentication (401/403), rate limiting, network, timeout and malformed responses remain distinct;
 generic provider failures do not imply a missing model. These failures never clear saved selections
-or known review data. Use the lowest positive reasoning effort from the saved capabilities;
-models without advertised active efforts disable optional reasoning and retain mandatory reasoning. Unknown capabilities leave the provider
-default untouched. Mandatory reasoning is never disabled. The opt-in benchmark compares these
+or known review data. Use the user-selected reasoning level from the lowest three supported
+efforts (defaulting to the lowest level, including `none` when optional); models without advertised
+efforts disable optional reasoning and retain mandatory reasoning. Unknown capabilities leave the
+provider default untouched. Mandatory reasoning is never disabled. The opt-in benchmark compares these
 settings with `enabled: false` where allowed. Both calls add no app
 owned ZDR or data-collection routing restriction, so stricter OpenRouter account preferences and
 guardrails remain effective. Any transport, model, parsing, validation, cancellation, or
@@ -370,7 +376,7 @@ Consequences:
 - Settings remains accessible when financial routes are unavailable.
 - Session invalidation aborts superseded Graph/worker work as well as guarding result publication.
   Graph reads include body-consumption deadlines (30 seconds for metadata/browse/URLs, 120 seconds
-  for database download); catalog requests have a 30-second deadline and no automatic retry.
+  for database download); catalog requests have a 5-second deadline and no automatic retry.
   Startup uses at most three transient attempts, exponential backoff and Retry-After capped at
   60 seconds. These conservative bounds are not claims about measured mobile network latency.
 - `failurePresentation` supplies localized failure classes and recovery actions. Startup uses one

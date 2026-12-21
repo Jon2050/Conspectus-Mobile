@@ -22,14 +22,14 @@ Copy [`.env.receipt.example`](../.env.receipt.example) to `.env.receipt.local`. 
 | `RECEIPT_TEST_CASES`        | Path to a JSON manifest; defaults to the 14-case synthetic gold corpus.         |
 
 First fill in only the API key and run `npm run test:receipt:models`; then set both model IDs.
-The same model may serve both roles if eligible. Eligibility follows the app's current free pricing,
-image/text modalities and account catalog restrictions, with the explicit manual paid
-addition `meta/muse-spark-1.3-contributor`. A successful catalog load appends it once, marks it paid
-and supplies live reasoning metadata or the verified minimum `minimal`. It is not automatically selected. The catalog is fetched directly from
-OpenRouter's `/api/v1/models/user` using the existing key. Intelligence scores and canonical-version
-matches are not required; no benchmark metadata request is made. The explicit router/harness
-exclusions remain in effect. Structured-output support is not a filter or request requirement;
-the prompt requests JSON and the app checks it locally.
+The same model may serve both roles if eligible. Free eligibility follows current `:free` pricing,
+image/text modalities and account catalog restrictions without an intelligence-score requirement.
+Paid options are derived automatically from OpenRouter's `/api/v1/models/user` joined with
+`/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence` (requiring an Artificial
+Analysis index >= 35 and 5:1 blended cost <= $0.15/1M tokens, excluding variant suffixes, aliases,
+surcharges and non-text-only output). If the benchmark request fails, only free models are shown.
+The explicit router/harness exclusions remain in effect. Structured-output support is not a filter or
+request requirement; the prompt requests JSON and the app checks it locally.
 Catalog selection belongs to Settings. The explicit `test:receipt:models` command simulates that
 prior visit and saves resolved minimum reasoning in ignored
 `output/receipt-live/model-reasoning.local.json`, bound to a SHA-256 digest of the key and exact model
@@ -277,7 +277,7 @@ known references; no missing line becomes zero. Arithmetic consistency proves no
 
 Settings schema 2 persists optional gateway capabilities per account and selected role/model.
 Successful catalog validation and model selection replace these snapshots; key/model/account changes
-cannot reuse an unrelated snapshot. The Settings catalog GET uses a 30-second deadline and cancellation boundary.
+cannot reuse an unrelated snapshot. The Settings catalog GET uses a 5-second deadline and cancellation boundary.
 This GET does not belong to receipt analysis.
 Schema-1 configurations are still usable directly after restart: absent/invalid capabilities use
 the provider default without an invented effort. This migration fallback cannot guarantee active

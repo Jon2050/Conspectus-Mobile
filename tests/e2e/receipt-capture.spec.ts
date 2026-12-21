@@ -192,9 +192,7 @@ for (const legacy of [false, true]) {
     expect(requests.catalogRequests).toHaveLength(0);
     expect(requests.completionRequests).toHaveLength(2);
     for (const request of requests.completionRequests) {
-      expect(request.postDataJSON().reasoning).toEqual(
-        legacy ? undefined : { enabled: true, effort: 'low' },
-      );
+      expect(request.postDataJSON().reasoning).toEqual(legacy ? undefined : { enabled: false });
     }
     expect(await getLocalTransferWriteCallCount(page)).toBe(0);
     expect(await getGraphUploadCallCount(page)).toBe(0);
@@ -632,8 +630,8 @@ test('uploads an existing photo through the picker and saves only after explicit
   expect(stageTwoRequest?.headers().authorization).toBe('Bearer sk-or-e2e-secret');
   const stageOneBody = stageOneRequest?.postDataJSON() as Record<string, unknown>;
   const stageTwoBody = stageTwoRequest?.postDataJSON() as Record<string, unknown>;
-  expect(stageOneBody.reasoning).toEqual({ enabled: true, effort: 'low' });
-  expect(stageTwoBody.reasoning).toEqual({ enabled: true, effort: 'low' });
+  expect(stageOneBody.reasoning).toEqual({ enabled: false });
+  expect(stageTwoBody.reasoning).toEqual({ enabled: false });
   expect(JSON.stringify(stageOneBody)).toContain('data:image/jpeg;base64,');
   expect(JSON.stringify(stageTwoBody)).not.toContain('data:image/jpeg;base64,');
   expect(String((stageTwoBody.messages as { content: unknown }[])[1]?.content)).not.toMatch(

@@ -85,19 +85,38 @@ describe('createSettingsOpenRouterController', () => {
     restarted.dispose();
   });
 
-  it('stores manual Muse and restores its minimum reasoning without another catalog request', async () => {
+  it('stores a benchmark-filtered paid model and lets the user pick among the lowest 3 reasoning levels', async () => {
     const store = createStore();
     const load = vi.fn().mockResolvedValue(
-      parseOpenRouterCompatibleModelCatalog({
-        data: [
-          {
-            id: 'text:free',
-            name: 'Text',
-            pricing: { prompt: '0', completion: '0' },
-            architecture: { input_modalities: ['text'], output_modalities: ['text'] },
-          },
-        ],
-      }),
+      parseOpenRouterCompatibleModelCatalog(
+        {
+          data: [
+            {
+              id: 'text:free',
+              name: 'Text',
+              pricing: { prompt: '0', completion: '0' },
+              architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+            },
+            {
+              id: 'deepseek/deepseek-v4.1-flash-1214',
+              canonical_slug: 'deepseek/deepseek-v4.1-flash-20261214',
+              name: 'DeepSeek V4.1 Flash 1214',
+              pricing: { prompt: '0.000000034', completion: '0.0000006' },
+              architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
+              reasoning: { mandatory: false, supported_efforts: ['max', 'high', 'low', 'none'] },
+            },
+          ],
+        },
+        {
+          data: [
+            {
+              source: 'artificial-analysis',
+              model_permaslug: 'deepseek/deepseek-v4.1-flash-20261214',
+              intelligence_index: 38,
+            },
+          ],
+        },
+      ),
     );
     const controller = createSettingsOpenRouterController({
       settingsStore: store,
@@ -105,34 +124,77 @@ describe('createSettingsOpenRouterController', () => {
     });
     await controller.activateAccount('one');
     await controller.validateAndSaveApiKey('key');
-    controller.selectVisionModel('meta/muse-spark-1.3-contributor');
-    controller.selectTransferModel('meta/muse-spark-1.3-contributor');
-    expect(controller.getReadyConfiguration()?.transferReasoning).toEqual({
-      enabled: true,
-      effort: 'minimal',
-    });
+    controller.selectVisionModel('deepseek/deepseek-v4.1-flash-1214');
+    controller.selectTransferModel('deepseek/deepseek-v4.1-flash-1214');
+    expect(controller.getState().visionReasoningOptions).toEqual(['none', 'low', 'high']);
+    expect(controller.getState().selectedVisionReasoningEffort).toBe('none');
+    expect(controller.getReadyConfiguration()?.visionReasoning).toEqual({ enabled: false });
+    controller.selectVisionReasoningEffort('low');
+    controller.selectTransferReasoningEffort('high');
     expect(controller.getReadyConfiguration()?.visionReasoning).toEqual({
       enabled: true,
-      effort: 'minimal',
+      effort: 'low',
+    });
+    expect(controller.getReadyConfiguration()?.transferReasoning).toEqual({
+      enabled: true,
+      effort: 'high',
     });
     const saved = store.read('one')!;
     expect(toStoredReadyOpenRouterReceiptConfiguration(saved)?.visionReasoning).toEqual({
       enabled: true,
-      effort: 'minimal',
+      effort: 'low',
     });
     expect(toStoredReadyOpenRouterReceiptConfiguration(saved)?.transferReasoning).toEqual({
       enabled: true,
-      effort: 'minimal',
+      effort: 'high',
     });
     expect(load).toHaveBeenCalledTimes(1);
     await controller.activateAccount(null);
     await controller.activateAccount('one');
-    expect(controller.getState().selectedVisionModelId).toBe('meta/muse-spark-1.3-contributor');
-    expect(controller.getState().selectedTransferModelId).toBe('meta/muse-spark-1.3-contributor');
-    expect(controller.getReadyConfiguration()?.visionReasoning).toEqual({
-      enabled: true,
-      effort: 'minimal',
+    expect(controller.getState().selectedVisionModelId).toBe('deepseek/deepseek-v4.1-flash-1214');
+    expect(controller.getState().selectedVisionReasoningEffort).toBe('low');
+    expect(controller.getState().selectedTransferReasoningEffort).toBe('high');
+    controller.dispose();
+  });
+
+  it('drops old capability snapshots when replacing the key during a benchmark outage', async () => {
+    const store = createStore();
+    const freeOnly: OpenRouterCompatibleModelCatalog = {
+      visionModels: [],
+      transferModels: [],
+      benchmarksUnavailable: true,
+    };
+    store.write(
+      'one',
+      storedSettings({
+        visionModelId: 'mistralai/mistral-5-flash',
+        transferModelId: 'mistralai/mistral-5-flash',
+        visionReasoning: {
+          modelId: 'mistralai/mistral-5-flash',
+          capabilities: { mandatory: true, supportedEfforts: ['low', 'high', 'max'] },
+          selectedEffort: 'high',
+        },
+        transferReasoning: {
+          modelId: 'mistralai/mistral-5-flash',
+          capabilities: { mandatory: true, supportedEfforts: ['low', 'high', 'max'] },
+          selectedEffort: 'low',
+        },
+      }),
+    );
+    const controller = createSettingsOpenRouterController({
+      settingsStore: store,
+      catalogClient: createClient(async () => freeOnly),
     });
+    await controller.activateAccount('one');
+    await controller.validateAndSaveApiKey('new-key');
+
+    expect(store.read('one')).toEqual({
+      apiKey: 'new-key',
+      visionModelId: 'mistralai/mistral-5-flash',
+      transferModelId: 'mistralai/mistral-5-flash',
+      transferRulesOverride: '- Custom group with category [Custom].',
+    });
+    expect(controller.getState().configurationIsReady).toBe(false);
     controller.dispose();
   });
 
@@ -174,7 +236,7 @@ describe('createSettingsOpenRouterController', () => {
     });
     await controller.activateAccount('one');
     expect(toStoredReadyOpenRouterReceiptConfiguration(store.read('one')!)).toMatchObject({
-      visionReasoning: { enabled: true, effort: 'minimal' },
+      visionReasoning: { enabled: false },
       transferReasoning: { enabled: true },
     });
     controller.selectVisionModel('new-model');

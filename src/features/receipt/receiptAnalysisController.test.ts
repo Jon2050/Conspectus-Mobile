@@ -94,7 +94,7 @@ describe('receipt analysis controller', () => {
     await controller.start({ configuration, image: photo }, new AbortController().signal);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
-    expect(bodies[0].reasoning).toEqual(config.visionReasoning);
+    expect(bodies[0].reasoning).toEqual({ enabled: false });
     expect(bodies[1].reasoning).toEqual(config.transferReasoning);
     expect(bodies[0].messages.map((m: { role: string }) => m.role)).toEqual(['system', 'user']);
     expect(JSON.stringify(bodies[0])).toContain('data:image/jpeg;base64,');

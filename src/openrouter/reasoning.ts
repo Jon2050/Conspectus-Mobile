@@ -25,6 +25,21 @@ const EFFORTS: readonly OpenRouterReasoningEffort[] = [
   'xhigh',
   'max',
 ];
+const SELECTABLE_EFFORTS: readonly OpenRouterReasoningEffort[] = ['none', ...EFFORTS];
+const MAX_SELECTABLE_EFFORTS = 3;
+
+export const getSelectableOpenRouterReasoningEfforts = (
+  capabilities: OpenRouterReasoningCapabilities | undefined,
+): readonly OpenRouterReasoningEffort[] => {
+  if (!capabilities?.supportedEfforts?.length) {
+    return [];
+  }
+  return SELECTABLE_EFFORTS.filter(
+    (level) =>
+      !(capabilities.mandatory && level === 'none') &&
+      capabilities.supportedEfforts?.includes(level),
+  ).slice(0, MAX_SELECTABLE_EFFORTS);
+};
 
 export const parseOpenRouterReasoningCapabilities = (
   value: unknown,
@@ -55,10 +70,17 @@ export const parseOpenRouterReasoningCapabilities = (
 
 export const resolveOpenRouterReasoning = (
   capabilities: OpenRouterReasoningCapabilities | undefined,
-  mode: 'lowest' | 'off',
+  mode: 'lowest' | 'off' | OpenRouterReasoningEffort,
 ): OpenRouterReasoningConfiguration | undefined => {
   if (!capabilities) return undefined;
-  if (mode === 'off') return capabilities.mandatory ? undefined : { enabled: false };
+  if (mode === 'off' || mode === 'none')
+    return capabilities.mandatory ? undefined : { enabled: false };
+  if (mode !== 'lowest') {
+    if (capabilities.supportedEfforts?.includes(mode)) {
+      return { enabled: true, effort: mode };
+    }
+    return resolveOpenRouterReasoning(capabilities, 'lowest');
+  }
   const effort = EFFORTS.find((level) => capabilities.supportedEfforts?.includes(level));
   // Enabling a model without advertised efforts selects its provider default, not a minimum.
   // Keep fixed mandatory reasoning; disable optional reasoning when no active level is declared.
