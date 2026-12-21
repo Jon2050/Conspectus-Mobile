@@ -88,6 +88,45 @@ describe('OpenRouter receipt configuration', () => {
     expect(toReadyOpenRouterReceiptConfiguration(candidate, catalog())).toBeNull();
   });
 
+  it('preserves a saved paid model when benchmarks are temporarily unavailable', () => {
+    const paid = settings({
+      visionModelId: 'mistralai/mistral-5-flash',
+      transferModelId: 'provider/free:free',
+      visionReasoning: {
+        modelId: 'mistralai/mistral-5-flash',
+        capabilities: { mandatory: true, supportedEfforts: ['low', 'high', 'max'] },
+        selectedEffort: 'high',
+      },
+    });
+    const freeOnlyCatalog: OpenRouterCompatibleModelCatalog = {
+      visionModels: [{ id: 'provider/free:free', name: 'Free', label: 'Free' }],
+      transferModels: [{ id: 'provider/free:free', name: 'Free', label: 'Free' }],
+      benchmarksUnavailable: true,
+    };
+
+    expect(reconcileOpenRouterModelSelections(paid, freeOnlyCatalog)).toEqual(paid);
+    expect(toReadyOpenRouterReceiptConfiguration(paid, freeOnlyCatalog)).toBeNull();
+  });
+
+  it('resolves selected reasoning effort and defaults to the lowest selectable level including none', () => {
+    const configured = settings({
+      visionReasoning: {
+        modelId: 'shared-model',
+        capabilities: { mandatory: false, supportedEfforts: ['max', 'high', 'low', 'none'] },
+      },
+      transferReasoning: {
+        modelId: 'shared-model',
+        capabilities: { mandatory: false, supportedEfforts: ['max', 'high', 'low', 'none'] },
+        selectedEffort: 'high',
+      },
+    });
+
+    expect(toStoredReadyOpenRouterReceiptConfiguration(configured)).toMatchObject({
+      visionReasoning: { enabled: false },
+      transferReasoning: { enabled: true, effort: 'high' },
+    });
+  });
+
   it('is not ready when either saved model is absent from the current role catalog', () => {
     expect(
       toReadyOpenRouterReceiptConfiguration(settings(), catalog([], ['shared-model'])),

@@ -1,9 +1,11 @@
 // Defines stored and currently validated OpenRouter receipt configuration contracts.
 import {
+  getSelectableOpenRouterReasoningEfforts,
   resolveOpenRouterReasoning,
   type OpenRouterCompatibleModelCatalog,
   type OpenRouterReasoningCapabilities,
   type OpenRouterReasoningConfiguration,
+  type OpenRouterReasoningEffort,
 } from '@openrouter';
 
 import {
@@ -15,6 +17,7 @@ import {
 export interface StoredModelReasoning {
   readonly modelId: string;
   readonly capabilities: OpenRouterReasoningCapabilities;
+  readonly selectedEffort?: OpenRouterReasoningEffort;
 }
 
 export interface StoredOpenRouterReceiptSettings {
@@ -54,6 +57,34 @@ const includesModel = (
   modelId: string | null,
 ): modelId is string => modelId !== null && models.some((model) => model.id === modelId);
 
+const buildStoredReasoning = (
+  model: OpenRouterCompatibleModelCatalog['visionModels'][number],
+  previous: StoredModelReasoning | undefined,
+): StoredModelReasoning | undefined => {
+  if (!model.reasoning) {
+    return undefined;
+  }
+
+  const selectable = getSelectableOpenRouterReasoningEfforts(model.reasoning);
+  const selectedEffort =
+    previous?.modelId === model.id &&
+    previous.selectedEffort &&
+    selectable.includes(previous.selectedEffort)
+      ? previous.selectedEffort
+      : undefined;
+
+  return {
+    modelId: model.id,
+    capabilities: model.reasoning,
+    ...(selectedEffort ? { selectedEffort } : {}),
+  };
+};
+
+const isPreservablePaidSelection = (
+  modelId: string | null,
+  benchmarksUnavailable: boolean | undefined,
+): boolean => benchmarksUnavailable === true && modelId !== null && !modelId.endsWith(':free');
+
 export const reconcileOpenRouterModelSelections = (
   settings: StoredOpenRouterReceiptSettings,
   catalog: OpenRouterCompatibleModelCatalog,
@@ -64,17 +95,48 @@ export const reconcileOpenRouterModelSelections = (
   const base = { ...settings };
   delete base.visionReasoning;
   delete base.transferReasoning;
+
+  const preserveVision =
+    !vision && isPreservablePaidSelection(settings.visionModelId, catalog.benchmarksUnavailable);
+  const preserveTransfer =
+    !transfer &&
+    isPreservablePaidSelection(settings.transferModelId, catalog.benchmarksUnavailable);
+
+  const visionReasoning = vision
+    ? buildStoredReasoning(vision, settings.visionReasoning)
+    : preserveVision && settings.visionReasoning?.modelId === settings.visionModelId
+      ? settings.visionReasoning
+      : undefined;
+  const transferReasoning = transfer
+    ? buildStoredReasoning(transfer, settings.transferReasoning)
+    : preserveTransfer && settings.transferReasoning?.modelId === settings.transferModelId
+      ? settings.transferReasoning
+      : undefined;
+
   return {
     ...base,
-    visionModelId: vision?.id ?? null,
-    transferModelId: transfer?.id ?? null,
-    ...(vision?.reasoning
-      ? { visionReasoning: { modelId: vision.id, capabilities: vision.reasoning } }
-      : {}),
-    ...(transfer?.reasoning
-      ? { transferReasoning: { modelId: transfer.id, capabilities: transfer.reasoning } }
-      : {}),
+    visionModelId: vision?.id ?? (preserveVision ? settings.visionModelId : null),
+    transferModelId: transfer?.id ?? (preserveTransfer ? settings.transferModelId : null),
+    ...(visionReasoning ? { visionReasoning } : {}),
+    ...(transferReasoning ? { transferReasoning } : {}),
   };
+};
+
+const resolveStoredReasoning = (
+  stored: StoredModelReasoning | undefined,
+  modelId: string,
+): OpenRouterReasoningConfiguration | undefined => {
+  if (!stored || stored.modelId !== modelId) {
+    return undefined;
+  }
+
+  const selectable = getSelectableOpenRouterReasoningEfforts(stored.capabilities);
+  const effort =
+    stored.selectedEffort && selectable.includes(stored.selectedEffort)
+      ? stored.selectedEffort
+      : selectable[0];
+
+  return resolveOpenRouterReasoning(stored.capabilities, effort ?? 'lowest');
 };
 
 export const toStoredReadyOpenRouterReceiptConfiguration = (
@@ -93,14 +155,8 @@ export const toStoredReadyOpenRouterReceiptConfiguration = (
   }
 
   return {
-    visionReasoning:
-      settings.visionReasoning?.modelId === settings.visionModelId
-        ? resolveOpenRouterReasoning(settings.visionReasoning.capabilities, 'lowest')
-        : undefined,
-    transferReasoning:
-      settings.transferReasoning?.modelId === settings.transferModelId
-        ? resolveOpenRouterReasoning(settings.transferReasoning.capabilities, 'lowest')
-        : undefined,
+    visionReasoning: resolveStoredReasoning(settings.visionReasoning, settings.visionModelId),
+    transferReasoning: resolveStoredReasoning(settings.transferReasoning, settings.transferModelId),
     apiKey: settings.apiKey,
     visionModelId: settings.visionModelId,
     transferModelId: settings.transferModelId,

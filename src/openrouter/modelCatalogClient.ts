@@ -1,5 +1,5 @@
 import { withRequestDeadline } from '@shared';
-// Fetches OpenRouter's account-filtered catalog without exposing keys.
+// Fetches OpenRouter's account-filtered catalog and intelligence benchmarks without exposing keys.
 import {
   OpenRouterCatalogResponseError,
   parseOpenRouterCompatibleModelCatalog,
@@ -7,6 +7,8 @@ import {
 } from './modelCatalog';
 
 export const OPENROUTER_USER_MODELS_URL = 'https://openrouter.ai/api/v1/models/user';
+export const OPENROUTER_INTELLIGENCE_BENCHMARKS_URL =
+  'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence';
 
 export type OpenRouterCatalogErrorCode =
   | 'invalid_key'
@@ -43,6 +45,17 @@ const isAbortError = (error: unknown, signal: AbortSignal | undefined): boolean 
     error instanceof DOMException &&
     error.name === 'AbortError');
 
+const parseCatalog = (payload: unknown, benchmarks: unknown): OpenRouterCompatibleModelCatalog => {
+  try {
+    return parseOpenRouterCompatibleModelCatalog(payload, benchmarks);
+  } catch (error) {
+    if (error instanceof OpenRouterCatalogResponseError) {
+      throw new OpenRouterCatalogError('invalid_response', 200);
+    }
+    throw error;
+  }
+};
+
 export const createOpenRouterModelCatalogClient = (
   options: CreateOpenRouterModelCatalogClientOptions = {},
 ): OpenRouterModelCatalogClient => {
@@ -55,9 +68,15 @@ export const createOpenRouterModelCatalogClient = (
         throw new OpenRouterCatalogError('invalid_key');
       }
 
+      let catalogPayload: { readonly value: unknown } | undefined;
       try {
         return await withRequestDeadline(
           async (requestSignal) => {
+            const pending = new AbortController();
+            const abortPending = () => pending.abort(requestSignal.reason);
+            requestSignal.addEventListener('abort', abortPending, { once: true });
+            if (requestSignal.aborted) abortPending();
+
             const loadJson = async (url: string): Promise<unknown> => {
               let response: Response;
               try {
@@ -70,11 +89,11 @@ export const createOpenRouterModelCatalogClient = (
                   cache: 'no-store',
                   credentials: 'omit',
                   redirect: 'error',
-                  signal: requestSignal,
+                  signal: pending.signal,
                 });
               } catch (error) {
                 throw new OpenRouterCatalogError(
-                  isAbortError(error, requestSignal) ? 'aborted' : 'network_error',
+                  isAbortError(error, pending.signal) ? 'aborted' : 'network_error',
                 );
               }
 
@@ -95,23 +114,30 @@ export const createOpenRouterModelCatalogClient = (
               return payload;
             };
 
-            const payload = await loadJson(OPENROUTER_USER_MODELS_URL);
             try {
-              return parseOpenRouterCompatibleModelCatalog(payload);
-            } catch (error) {
-              if (error instanceof OpenRouterCatalogResponseError) {
-                throw new OpenRouterCatalogError('invalid_response', 200);
-              }
-              throw error;
+              const benchmarksPromise = loadJson(OPENROUTER_INTELLIGENCE_BENCHMARKS_URL).catch(
+                () => undefined,
+              );
+              const payload = await loadJson(OPENROUTER_USER_MODELS_URL);
+              catalogPayload = { value: payload };
+              const benchmarks = await benchmarksPromise;
+              return parseCatalog(payload, benchmarks);
+            } finally {
+              requestSignal.removeEventListener('abort', abortPending);
+              pending.abort();
             }
           },
-          options.timeoutMs ?? 30_000,
+          options.timeoutMs ?? 5_000,
           signal,
         );
       } catch (error) {
         if (signal?.aborted) throw new OpenRouterCatalogError('aborted');
-        if (error instanceof DOMException && error.name === 'TimeoutError')
+        if (error instanceof DOMException && error.name === 'TimeoutError') {
+          if (catalogPayload !== undefined) {
+            return parseCatalog(catalogPayload.value, undefined);
+          }
           throw new OpenRouterCatalogError('timeout');
+        }
         throw error;
       }
     },

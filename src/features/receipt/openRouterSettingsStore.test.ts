@@ -82,6 +82,30 @@ describe('createOpenRouterSettingsStore', () => {
     });
   });
 
+  it('round-trips selectedEffort none and drops a damaged selectedEffort without discarding capabilities', () => {
+    const { storage, values } = createMemoryStorage();
+    const store = createOpenRouterSettingsStore({ storage, storageKey: 'settings-key' });
+    const record: StoredOpenRouterReceiptSettings = {
+      ...settings('secret', 'model'),
+      visionReasoning: {
+        modelId: 'model',
+        capabilities: { mandatory: false, supportedEfforts: ['none', 'low', 'high'] },
+        selectedEffort: 'none',
+      },
+    };
+    store.write('one', record);
+    expect(store.read('one')?.visionReasoning?.selectedEffort).toBe('none');
+
+    const raw = JSON.parse(values.get('settings-key')!);
+    raw.settingsByAccountId.one.visionReasoning.selectedEffort = 'invalid-effort';
+    values.set('settings-key', JSON.stringify(raw));
+
+    expect(store.read('one')?.visionReasoning).toEqual({
+      modelId: 'model',
+      capabilities: { mandatory: false, supportedEfforts: ['none', 'low', 'high'] },
+    });
+  });
+
   it('reads schema 1 without discarding selections, writes schema 2 on the next update', () => {
     const { storage, values } = createMemoryStorage();
     const original = settings('secret', 'model');
@@ -114,6 +138,7 @@ describe('createOpenRouterSettingsStore', () => {
             supportedEfforts: ['high', 'minimal', 'none'] as const,
             defaultEnabled: false,
           },
+          selectedEffort: 'minimal' as const,
         },
         transferReasoning: { modelId: 'model', capabilities: { mandatory } },
       };

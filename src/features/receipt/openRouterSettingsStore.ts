@@ -74,6 +74,10 @@ const readReasoning = (
     (capabilities.defaultEffort !== undefined && typeof capabilities.defaultEffort !== 'string')
   )
     return undefined;
+  const selectedEffort =
+    typeof value.selectedEffort === 'string' && efforts.includes(value.selectedEffort)
+      ? (value.selectedEffort as NonNullable<StoredModelReasoning['selectedEffort']>)
+      : undefined;
   return {
     modelId: value.modelId,
     capabilities: {
@@ -92,6 +96,7 @@ const readReasoning = (
         ? { defaultEffort: capabilities.defaultEffort }
         : {}),
     },
+    ...(selectedEffort ? { selectedEffort } : {}),
   };
 };
 

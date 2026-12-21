@@ -295,12 +295,22 @@
       },
       "models": {
         "visionLabel": "Modell zum Auslesen des Belegs",
+        "visionReasoningLabel": "Reasoning-Stufe (Beleg)",
         "transferLabel": "Modell zum Ableiten der Transfers",
+        "transferReasoningLabel": "Reasoning-Stufe (Transfers)",
         "placeholder": "Kompatibles Modell wählen",
-        "paid": "kostenpflichtig",
-        "noVisionModels": "Derzeit ist kein kostenloses Modell mit Bildeingabe und Textausgabe verfügbar.",
-        "noTransferModels": "Derzeit ist kein kostenloses Textmodell verfügbar.",
-        "filterHelp": "Die Auswahllisten enthalten kostenlose Modelle mit den benötigten Bild- bzw. Textfähigkeiten aus deinem OpenRouter-Katalog. Zusätzlich ist Muse Spark 1.3 Contributor in beiden Listen als kostenpflichtiges Modell verfügbar."
+        "noVisionModels": "Derzeit ist kein kompatibles Modell mit Bildeingabe und Textausgabe verfügbar.",
+        "noTransferModels": "Derzeit ist kein kompatibles Textmodell verfügbar.",
+        "filterHelp": "Die Auswahllisten enthalten kompatible Modelle mit den benötigten Bild- bzw. Textfähigkeiten aus deinem OpenRouter-Katalog."
+      },
+      "reasoning": {
+        "none": "Aus",
+        "minimal": "Minimal",
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch",
+        "xhigh": "Sehr hoch",
+        "max": "Max"
       },
       "prompt": {
         "label": "Regeln zum Gruppieren der Bonpositionen",

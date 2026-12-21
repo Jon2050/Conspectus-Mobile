@@ -4,19 +4,21 @@ Responsibility:
 
 - Encapsulate authenticated OpenRouter HTTP requests and response parsing.
 - Normalize provider failures without exposing API keys or provider response bodies.
-- Settings fetches the authenticated live catalog with a 30-second whole-load deadline, accepts caller
-  cancellation and never retries automatically. Settings offers an explicit catalog retry.
-  Receipt analysis never invokes the catalog GET. Completion deadlines remain separate.
+- Settings fetches `/api/v1/models/user` and
+  `/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence` in parallel with a
+  5-second whole-load deadline, accepts caller cancellation and never retries automatically.
+  Settings offers an explicit catalog retry. Receipt analysis never invokes either GET.
+  Completion deadlines remain separate.
 - Derive current free receipt-vision and text model options from the account-filtered catalog's
-  prices and image/text capabilities. Dynamic options require the catalog's explicit `:free`
-  variant and exclusively text output: models
-  also generating audio, images or other modalities are excluded even with zero text-token prices.
-  No intelligence benchmark or canonical-version match is required.
-  A successful catalog also appends the explicitly supported paid model
-  `meta/muse-spark-1.3-contributor` to both roles, once and after the dynamic free options.
-  The UI marks it paid in both selections.
-  Live reasoning metadata takes precedence; if absent, the verified minimum `minimal` is available.
-  The manual option does not bypass catalog authentication/errors and is never auto-selected.
+  prices and image/text capabilities. Free options require the catalog's explicit `:free` variant
+  and exclusively text output, with no intelligence benchmark requirement.
+- Derive paid options from the same catalog joined by exact `canonical_slug` to unambiguous
+  Artificial Analysis benchmark entries with `intelligence_index >= 35` and 5:1 blended cost
+  `<= $0.15` per 1M tokens (excluding router/alias IDs, variant suffixes, surcharges and
+  non-text-only output). If the benchmarks request fails or is malformed, return free models only
+  and set `benchmarksUnavailable: true`.
+- Expose `getSelectableOpenRouterReasoningEfforts` to return the lowest three declared efforts
+  (starting with `none` only when reasoning is optional).
 - Classify missing model/endpoint failures at the completion boundary, separately from auth,
   rate limits, network, timeouts, malformed responses and generic provider failures.
 - Send non-streaming text and ephemeral local-JPEG chat completions with provider fallback disabled.

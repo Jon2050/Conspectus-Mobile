@@ -295,12 +295,22 @@
       },
       "models": {
         "visionLabel": "Receipt extraction model",
+        "visionReasoningLabel": "Reasoning level (receipt)",
         "transferLabel": "Transfer derivation model",
+        "transferReasoningLabel": "Reasoning level (transfers)",
         "placeholder": "Select a compatible model",
-        "paid": "paid",
-        "noVisionModels": "No current free image-input and text-output model is available.",
-        "noTransferModels": "No current free text model is available.",
-        "filterHelp": "The lists contain free models with the required image or text capabilities from your OpenRouter catalog. Muse Spark 1.3 Contributor is also available as a paid model in both lists."
+        "noVisionModels": "No compatible image-input and text-output model is currently available.",
+        "noTransferModels": "No compatible text model is currently available.",
+        "filterHelp": "The lists contain compatible models with the required image or text capabilities from your OpenRouter catalog."
+      },
+      "reasoning": {
+        "none": "Off",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
       },
       "prompt": {
         "label": "Receipt-item grouping rules",

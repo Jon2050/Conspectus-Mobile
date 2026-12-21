@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseOpenRouterReasoningCapabilities, resolveOpenRouterReasoning } from './reasoning';
+import {
+  getSelectableOpenRouterReasoningEfforts,
+  parseOpenRouterReasoningCapabilities,
+  resolveOpenRouterReasoning,
+} from './reasoning';
 
 describe('gateway-declared reasoning controls', () => {
   it('selects the lowest supported effort regardless of metadata order and honors mandatory reasoning', () => {
@@ -13,6 +17,11 @@ describe('gateway-declared reasoning controls', () => {
       effort: 'low',
     });
     expect(resolveOpenRouterReasoning(capabilities, 'off')).toBeUndefined();
+    expect(getSelectableOpenRouterReasoningEfforts(capabilities)).toEqual(['low', 'high', 'max']);
+    expect(resolveOpenRouterReasoning(capabilities, 'high')).toEqual({
+      enabled: true,
+      effort: 'high',
+    });
   });
   it('uses medium instead of inventing low when only high/medium/none are supported', () => {
     const capabilities = parseOpenRouterReasoningCapabilities({
@@ -24,6 +33,28 @@ describe('gateway-declared reasoning controls', () => {
       effort: 'medium',
     });
     expect(resolveOpenRouterReasoning(capabilities, 'off')).toEqual({ enabled: false });
+    expect(resolveOpenRouterReasoning(capabilities, 'none')).toEqual({ enabled: false });
+    expect(getSelectableOpenRouterReasoningEfforts(capabilities)).toEqual([
+      'none',
+      'medium',
+      'high',
+    ]);
+  });
+  it('returns the lowest three selectable levels starting with none only when optional', () => {
+    expect(
+      getSelectableOpenRouterReasoningEfforts({
+        mandatory: false,
+        supportedEfforts: ['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'none'],
+      }),
+    ).toEqual(['none', 'minimal', 'low']);
+    expect(
+      getSelectableOpenRouterReasoningEfforts({
+        mandatory: true,
+        supportedEfforts: ['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'none'],
+      }),
+    ).toEqual(['minimal', 'low', 'medium']);
+    expect(getSelectableOpenRouterReasoningEfforts({ mandatory: true })).toEqual([]);
+    expect(getSelectableOpenRouterReasoningEfforts(undefined)).toEqual([]);
   });
   it('disables optional reasoning without advertised efforts and leaves unknown models alone', () => {
     expect(
@@ -52,5 +83,10 @@ describe('gateway-declared reasoning controls', () => {
       enabled: true,
       effort: 'minimal',
     });
+    expect(getSelectableOpenRouterReasoningEfforts(capabilities)).toEqual([
+      'none',
+      'minimal',
+      'low',
+    ]);
   });
 });
