@@ -180,24 +180,27 @@ test('cold online_unchanged startup verifies SHA-256 and opens SQLite without re
   await expect(coldPage.getByText('Hashed bank')).toBeVisible();
   expect(await getGraphDownloadCallCount(coldPage)).toBe(0);
 
-  const measureNames = await coldPage.evaluate(() =>
-    performance
-      .getEntriesByType('measure')
-      .filter((entry) => entry.name.startsWith('conspectus:'))
-      .map((entry) => entry.name),
-  );
-  expect(measureNames).toEqual(
-    expect.arrayContaining([
-      'conspectus:auth',
-      'conspectus:metadata',
-      'conspectus:wasm',
-      'conspectus:cache-read',
-      'conspectus:validate',
-      'conspectus:runtime-open',
-      'conspectus:first-data-decision',
-      'conspectus:first-data-frame',
-    ]),
-  );
+  await expect
+    .poll(() =>
+      coldPage.evaluate(() =>
+        performance
+          .getEntriesByType('measure')
+          .filter((entry) => entry.name.startsWith('conspectus:'))
+          .map((entry) => entry.name),
+      ),
+    )
+    .toEqual(
+      expect.arrayContaining([
+        'conspectus:auth',
+        'conspectus:metadata',
+        'conspectus:wasm',
+        'conspectus:cache-read',
+        'conspectus:validate',
+        'conspectus:runtime-open',
+        'conspectus:first-data-decision',
+        'conspectus:first-data-frame',
+      ]),
+    );
 });
 
 test('recovers cleanly via fresh download when cached IndexedDB bytes are corrupted', async ({
@@ -454,7 +457,7 @@ test('cancels and supersedes an in-flight download when the selected database bi
   await page.getByTestId('select-file-file-winner').click();
 
   await expect(page.getByTestId('selected-db-file-summary')).toContainText('winner.db');
-  await expect(page.getByText('Downloaded the latest DB from OneDrive.')).toBeVisible();
+  await expect(page.getByText('Downloaded the latest DB from OneDrive.').last()).toBeVisible();
   expect(
     await page.evaluate(
       () => (window as typeof window & { __slowDownloadAborted?: boolean }).__slowDownloadAborted,
