@@ -220,3 +220,10 @@ Detailed workflow behavior, artifacts, and failure modes live in
 
 The canonical issue, branch, commit, verification, review, merge, agent-collaboration, and release
 workflow is maintained in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+
+## TODO
+
+- [ ] **Markdown documentation cleanup & consolidation**
+  - [ ] Inventory and analyze all Markdown (`.md`) files across the repository (tracked files in `docs/`, `src/`, `.github/`, `.agents/`, `tests/`, and root, as well as local gitignored outputs such as `output/` and `reports/`).
+  - [ ] Investigate why so many Markdown files accumulated (e.g., generated artifacts, archived workflows, overlapping docs, prompt templates, or module READMEs).
+  - [ ] Clean up, prune, shorten, and merge Markdown files where appropriate without losing canonical information, and update the Documentation Map and cross-references accordingly.
