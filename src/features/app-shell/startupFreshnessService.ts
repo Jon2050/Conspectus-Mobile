@@ -1,5 +1,5 @@
-import { measurePhase, withRequestDeadline } from '@shared';
-import { isDbRuntimeError } from '@db';
+import { computeSha256Hex, isValidSha256Hex, measurePhase, withRequestDeadline } from '@shared';
+import { isDbRuntimeError, type PreparedSqliteSnapshot } from '@db';
 import { SnapshotCacheError, SnapshotVersionError } from './cachedDatabaseSnapshotService';
 // Decides whether startup should use the cached DB snapshot, download a fresh one, or fail deterministically.
 import type { CacheStore, CachedDatabaseSnapshot } from '@cache';
@@ -11,6 +11,7 @@ import {
   isMissingFileRecoveryError,
   type MissingFileRecoveryService,
 } from './missingFileRecoveryService';
+import { createPreparedSnapshotSlot } from './startupDbRuntimeSync';
 
 export type StartupFreshnessBranch =
   | 'no_binding'
@@ -24,7 +25,8 @@ export type StartupFreshnessBranch =
   | 'cache_unavailable'
   | 'database_invalid'
   | 'database_changed'
-  | 'permission_denied';
+  | 'permission_denied'
+  | 'db_runtime_open_failed';
 
 export type StartupFreshnessFailureCode =
   | 'offline_unsupported'
@@ -35,7 +37,8 @@ export type StartupFreshnessFailureCode =
   | 'cache_unavailable'
   | 'database_invalid'
   | 'database_changed'
-  | 'permission_denied';
+  | 'permission_denied'
+  | 'db_runtime_init_failed';
 
 export type StartupFreshnessMode = 'reuse_if_current' | 'force_download';
 
@@ -78,7 +81,8 @@ export interface StartupFreshnessErrorDecision extends StartupFreshnessBaseDecis
     | 'cache_unavailable'
     | 'database_invalid'
     | 'database_changed'
-    | 'permission_denied';
+    | 'permission_denied'
+    | 'db_runtime_open_failed';
   readonly syncState: 'error';
   readonly snapshot: null;
   readonly failure: StartupFreshnessFailure;
@@ -103,6 +107,7 @@ export interface StartupFreshnessService {
 export interface FreshnessContext {
   readonly signal?: AbortSignal;
   readonly activeSnapshot?: Omit<CachedDatabaseSnapshot, 'dbBytes'>;
+  readonly onPreparedSnapshot?: (prepared: PreparedSqliteSnapshot) => void;
 }
 
 export interface StartupFreshnessRetryOptions {
@@ -116,7 +121,23 @@ export interface CreateStartupFreshnessServiceOptions {
   readonly retry?: StartupFreshnessRetryOptions;
   readonly missingFileRecovery?: Pick<MissingFileRecoveryService, 'recover'>;
   readonly validateCachedSnapshot?: (bytes: Uint8Array, signal?: AbortSignal) => Promise<void>;
+  readonly validateAndPrepareCachedSnapshot?: (
+    bytes: Uint8Array,
+    signal?: AbortSignal,
+  ) => Promise<PreparedSqliteSnapshot>;
 }
+
+const createDbRuntimeInitFailedDecision = (error: unknown): StartupFreshnessDecision => ({
+  kind: 'error',
+  branch: 'db_runtime_open_failed',
+  syncState: 'error',
+  snapshot: null,
+  failure: createFailure(
+    'db_runtime_init_failed',
+    error,
+    'Failed to initialize the local SQLite runtime.',
+  ),
+});
 
 interface NormalizedStartupFreshnessRetryOptions {
   readonly maxAttempts: number;
@@ -386,15 +407,55 @@ export const createStartupFreshnessService = (
             );
           }
           if (cachedSnapshot !== null && cachedSnapshot.metadata.eTag === metadata.eTag) {
+            const legacySlot = createPreparedSnapshotSlot(signal);
             try {
-              await options.validateCachedSnapshot?.(cachedSnapshot.dbBytes, signal);
-            } catch {
+              await measurePhase('validate', async () => {
+                const expectedSha256 = cachedSnapshot!.metadata.sha256;
+                if (expectedSha256 !== undefined) {
+                  if (!isValidSha256Hex(expectedSha256)) {
+                    throw new Error('Invalid cached snapshot digest format.');
+                  }
+                  const actualSha256 = await computeSha256Hex(cachedSnapshot!.dbBytes);
+                  if (actualSha256 === undefined || actualSha256 !== expectedSha256) {
+                    throw new Error('Cached snapshot SHA-256 verification failed.');
+                  }
+                  return;
+                }
+
+                if (
+                  context.onPreparedSnapshot !== undefined &&
+                  options.validateAndPrepareCachedSnapshot !== undefined
+                ) {
+                  const prepared = await options.validateAndPrepareCachedSnapshot(
+                    cachedSnapshot!.dbBytes,
+                    signal,
+                  );
+                  legacySlot.set(prepared);
+                } else {
+                  await options.validateCachedSnapshot?.(cachedSnapshot!.dbBytes, signal);
+                }
+              });
               signal?.throwIfAborted();
+              const legacyPrepared = legacySlot.take();
+              if (legacyPrepared !== undefined) {
+                context.onPreparedSnapshot?.(legacyPrepared);
+              }
+            } catch (error) {
+              legacySlot.dispose();
+              signal?.throwIfAborted();
+              if (isDbRuntimeError(error) && error.code === 'db_runtime_init_failed') {
+                throw error;
+              }
               await cacheStore.clearSnapshot?.(effectiveBinding);
               cachedSnapshot = null;
+            } finally {
+              legacySlot.dispose();
             }
           }
-        } catch {
+        } catch (error) {
+          if (isDbRuntimeError(error) && error.code === 'db_runtime_init_failed') {
+            return createDbRuntimeInitFailedDecision(error);
+          }
           // A targeted fresh download may repair a damaged entry. Cache writes still fail closed.
           cachedSnapshot = null;
         }
@@ -420,6 +481,9 @@ export const createStartupFreshnessService = (
               metadata,
               onProgress,
               signal,
+              ...(context.onPreparedSnapshot === undefined
+                ? []
+                : [{ onPreparedSnapshot: context.onPreparedSnapshot }]),
             ),
           retryOptions,
           signal,
@@ -435,6 +499,9 @@ export const createStartupFreshnessService = (
         };
       } catch (error) {
         signal?.throwIfAborted();
+        if (isDbRuntimeError(error) && error.code === 'db_runtime_init_failed') {
+          return createDbRuntimeInitFailedDecision(error);
+        }
         const special =
           error instanceof SnapshotCacheError
             ? 'cache_unavailable'

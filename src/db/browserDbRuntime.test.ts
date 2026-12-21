@@ -9,6 +9,7 @@ import {
   resolveAppBrowserDbRuntime,
 } from './browserDbRuntime';
 import { DbRuntimeError } from './dbRuntimeErrors';
+import { prepareValidatedSqliteSnapshot } from './snapshotValidation';
 import { createSqlJsLoader } from './sqlJsLoader';
 
 const resolveNodeWasmPath = (): string =>
@@ -249,5 +250,57 @@ describe('browser db runtime', () => {
     });
 
     expect(resolveAppBrowserDbRuntime()).toBe(overrideRuntime);
+  });
+
+  it('leaves an unapplied prepared snapshot unconsumed for caller disposal and falls back safely after adoption', async () => {
+    const fs = await import('node:fs');
+    const loader = createNodeSqlJsRuntimeLoader();
+    const sql = await loader.load();
+    const db = new sql.Database();
+    db.exec(fs.readFileSync('docs/reference/conspectus-live-schema.sql', 'utf8'));
+    db.exec(`
+      INSERT INTO account_type VALUES (1, 'Income'), (2, 'Spendings'), (3, 'Standard');
+      INSERT INTO account (account_id, name, ac_type_id) VALUES (1, 'Income', 1), (2, 'Spendings', 2), (3, 'Checking', 3);
+      INSERT INTO transfer_type VALUES (1, 'Expense'), (2, 'Income'), (3, 'Internal');
+    `);
+    const validBytes = db.export();
+    db.close();
+
+    const runtime = createBrowserDbRuntime(loader);
+    const firstBytes = await createFixtureSnapshotBytes('existing');
+    await runtime.open(firstBytes);
+
+    const prepared = await prepareValidatedSqliteSnapshot(validBytes, loader);
+    const closeSpy = vi.spyOn(sql.Database.prototype, 'close');
+    try {
+      await runtime.open(validBytes, {
+        preparedSnapshot: prepared,
+        canApply: () => false,
+      });
+      expect(runtime.exec('SELECT label FROM sample ORDER BY sample_id ASC;')[0]?.values).toEqual([
+        ['existing'],
+      ]);
+
+      prepared.dispose();
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+
+      const secondPrepared = await prepareValidatedSqliteSnapshot(validBytes, loader);
+      await runtime.open(validBytes, { preparedSnapshot: secondPrepared });
+      expect(runtime.exec('SELECT name FROM account WHERE account_id = 3;')[0]?.values).toEqual([
+        ['Checking'],
+      ]);
+
+      // Consumed handle cannot be reused; second open parses fresh bytes without closing or corrupting runtime.
+      await expect(
+        runtime.open(validBytes, { preparedSnapshot: secondPrepared }),
+      ).resolves.toBeUndefined();
+      expect(runtime.isOpen()).toBe(true);
+      expect(runtime.exec('SELECT name FROM account WHERE account_id = 3;')[0]?.values).toEqual([
+        ['Checking'],
+      ]);
+    } finally {
+      closeSpy.mockRestore();
+      runtime.close();
+    }
   });
 });

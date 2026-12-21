@@ -23,6 +23,10 @@ layout. Use `docs/CONTRIBUTING.md` for the contribution and delivery workflow.
   deployment requirements.
 - Keep generated folders such as `dist/`, `playwright-report/`, and `test-results/` out of
   review unless the task explicitly updates artifacts.
+- Keep both production code and tests as simple, readable, and minimal as possible. When a feature,
+  fallback, or code path is removed, remove all code, configuration, comments, and tests for it so
+  no stale hints remain (at most a brief note in canonical docs when architectural rationale matters,
+  and omit even that when unneeded).
 
 ## Architecture Expectations
 
@@ -60,6 +64,17 @@ layout. Use `docs/CONTRIBUTING.md` for the contribution and delivery workflow.
   cross-cutting changes, test/configuration changes, or release qualification.
 - Add or update focused tests beside changed behavior. Use `src/shared/testUtils/` when an
   existing helper fits.
+- Never write or retain tests for removed code (no negative tests proving a deleted path is absent
+  and no leftover variants for eliminated distinctions). Remove obsolete tests together with the code
+  they covered.
+- Keep tests simple, clear, and focused on real observable contracts rather than common AI test
+  anti-patterns:
+  - avoid tautological assertions that mirror production math/logic or restate setup data;
+  - avoid over-mocking internal collaborators instead of testing real boundaries, schema, or stores;
+  - avoid brittle coupling to internal call counts, private helpers, or step-by-step execution
+    mechanics when asserting observable state or returned outputs suffices;
+  - avoid combinatorial test bloat across multiple inputs that traverse the same branch without
+    distinct boundary behavior.
 - For documentation-only changes, run the relevant formatting or reference checks that are
   available and practical.
 - Never claim a command, test, check, or manual verification passed unless you actually ran it.

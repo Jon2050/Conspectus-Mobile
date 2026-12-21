@@ -9,6 +9,7 @@ export interface CachedFileBinding {
 export interface CachedSyncMetadata {
   readonly eTag: string;
   readonly lastSyncAtIso: string;
+  readonly sha256?: string;
 }
 
 export interface CachedDatabaseSnapshot {

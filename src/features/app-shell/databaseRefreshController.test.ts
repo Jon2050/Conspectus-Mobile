@@ -129,4 +129,36 @@ describe('database refresh ownership', () => {
     expect(fixture.callbacks.onReplace).toHaveBeenCalledOnce();
     fixture.controller.dispose();
   });
+
+  it('disposes a prepared snapshot if refresh is superseded before runtime adoption', async () => {
+    const fixture = setup();
+    const dispose = vi.fn();
+    const pendingResolve = deferred<StartupFreshnessReadyDecision>();
+    let capturedOnPrepared:
+      | ((prepared: { snapshotBytes: Uint8Array; dispose: () => void }) => void)
+      | undefined;
+    const customFreshness = {
+      resolve: vi.fn(async (_b, _online, _prog, _mode, context) => {
+        capturedOnPrepared = context?.onPreparedSnapshot;
+        return pendingResolve.promise;
+      }),
+    };
+    const controller = createDatabaseRefreshController({
+      session: fixture.session,
+      runtime: () => fixture.runtime,
+      freshness: () => customFreshness,
+      isOnline: () => true,
+      ...fixture.callbacks,
+    });
+
+    const first = controller.refresh(binding);
+    capturedOnPrepared?.({ snapshotBytes: decision.snapshot.dbBytes, dispose });
+    fixture.changeIdentity();
+    pendingResolve.resolve(decision);
+    await first;
+
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(fixture.runtime.open).not.toHaveBeenCalled();
+    controller.dispose();
+  });
 });

@@ -14,7 +14,7 @@ Dependency boundaries:
 Expected public interfaces (`src/cache/index.ts`):
 
 - `CachedFileBinding`: cache-key identity (`driveId`, `itemId`, path/name).
-- `CachedSyncMetadata`: cached sync context (`eTag`, `lastSyncAtIso`).
+- `CachedSyncMetadata`: cached sync context (`eTag`, `lastSyncAtIso`, optional `sha256` digest).
 - `CachedDatabaseSnapshot`: persisted DB payload + metadata envelope.
 - `CacheStore`: read/write/clear API for startup sync and recovery flows.
 - `readMetadata` reads only the small sync envelope. Production freshness, upload handoff and

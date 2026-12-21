@@ -19,6 +19,7 @@ interface CachedSyncMetadataRecord {
   readonly parentPath: string;
   readonly eTag: string;
   readonly lastSyncAtIso: string;
+  readonly sha256?: string;
 }
 
 class ConspectusCacheDatabase extends Dexie {
@@ -68,7 +69,11 @@ export const createDexieCacheStore = (
       const metadata = await database.syncMetadata.get(toBindingKey(binding));
       return metadata === undefined
         ? null
-        : { eTag: metadata.eTag, lastSyncAtIso: metadata.lastSyncAtIso };
+        : {
+            eTag: metadata.eTag,
+            lastSyncAtIso: metadata.lastSyncAtIso,
+            ...(metadata.sha256 === undefined ? {} : { sha256: metadata.sha256 }),
+          };
     },
     async readSnapshot(binding): Promise<CachedDatabaseSnapshot | null> {
       await ensureDatabaseOpen();
@@ -98,6 +103,7 @@ export const createDexieCacheStore = (
         metadata: {
           eTag: syncMetadata.eTag,
           lastSyncAtIso: syncMetadata.lastSyncAtIso,
+          ...(syncMetadata.sha256 === undefined ? {} : { sha256: syncMetadata.sha256 }),
         },
         dbBytes: cloneBytes(databaseSnapshot.dbBytes),
       };
@@ -122,6 +128,7 @@ export const createDexieCacheStore = (
             parentPath: snapshot.binding.parentPath,
             eTag: snapshot.metadata.eTag,
             lastSyncAtIso: snapshot.metadata.lastSyncAtIso,
+            ...(snapshot.metadata.sha256 === undefined ? {} : { sha256: snapshot.metadata.sha256 }),
           });
         },
       );

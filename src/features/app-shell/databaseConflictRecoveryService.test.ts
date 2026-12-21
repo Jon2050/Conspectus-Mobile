@@ -1,4 +1,5 @@
 // Verifies conflict recovery refreshes OneDrive bytes and replaces the stale SQLite runtime.
+import { createHash } from 'node:crypto';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -87,11 +88,13 @@ describe('database conflict recovery service', () => {
       expect.any(Function),
       undefined,
     );
+    const expectedSha256 = createHash('sha256').update(dbBytes).digest('hex');
     expect(cacheStore.writeSnapshot).toHaveBeenCalledWith({
       binding: DRIVE_ITEM_BINDING,
       metadata: {
         eTag: '"etag-2"',
         lastSyncAtIso: '2026-03-11T10:30:00.000Z',
+        sha256: expectedSha256,
       },
       dbBytes,
     });
@@ -188,5 +191,51 @@ describe('database conflict recovery service', () => {
       state: 'error',
       branch: 'conflict_recovery_failed',
     });
+  });
+
+  it('adopts a prepared snapshot on success and disposes it when superseded', async () => {
+    const dbBytes = createSqliteBytes([7, 8, 9]);
+    const dispose = vi.fn();
+    const prepared = { snapshotBytes: dbBytes, dispose };
+    const snapshotValidator: CachedDatabaseSnapshotValidator = {
+      validate: vi.fn(async () => {}),
+      validateAndPrepare: vi.fn(async () => prepared),
+    };
+    let activeBinding: DriveItemBinding = DRIVE_ITEM_BINDING;
+    const graphClient: Pick<
+      GraphClient,
+      'getFileMetadata' | 'getFileDownloadUrl' | 'downloadFile'
+    > = {
+      getFileMetadata: vi.fn(async () => createMetadata(dbBytes)),
+      getFileDownloadUrl: vi.fn(async () => DOWNLOAD_URL),
+      downloadFile: vi.fn(async () => dbBytes),
+    };
+    const cacheStore: Pick<CacheStore, 'writeSnapshot'> = {
+      writeSnapshot: vi.fn(async () => {}),
+    };
+    const dbRuntime = createDbRuntime();
+    const service = createDatabaseConflictRecoveryService(
+      graphClient,
+      cacheStore,
+      () => activeBinding,
+      dbRuntime,
+      createSyncStateStore({ state: 'stale' }),
+      { snapshotValidator },
+    );
+
+    await service.syncLatestDatabase();
+    expect(dbRuntime.open).toHaveBeenCalledWith(dbBytes, {
+      canApply: expect.any(Function),
+      preparedSnapshot: prepared,
+    });
+    expect(dispose).toHaveBeenCalledTimes(1);
+
+    dispose.mockClear();
+    vi.mocked(cacheStore.writeSnapshot).mockImplementationOnce(async () => {
+      activeBinding = { ...DRIVE_ITEM_BINDING, itemId: 'other-item' };
+    });
+    await expect(service.syncLatestDatabase()).rejects.toThrow('Database recovery was superseded.');
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(dbRuntime.open).toHaveBeenCalledTimes(1);
   });
 });

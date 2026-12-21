@@ -273,6 +273,7 @@ export type MockStartupSnapshot = {
   readonly metadata?: {
     readonly eTag?: string;
     readonly lastSyncAtIso?: string;
+    readonly sha256?: string;
   };
   readonly dbBytes?: readonly number[];
 };

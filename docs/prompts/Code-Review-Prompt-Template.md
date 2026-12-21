@@ -102,8 +102,9 @@ the submission limitation, and retain the same verdict.
 - Enforce the module responsibilities and dependency direction in `docs/ARCHITECTURE.md`.
 - Keep provider details behind `@auth`, `@graph`, `@db`, and `@cache` contracts; feature
   orchestration belongs in `@features` and reusable domain-neutral behavior in `@shared`.
-- Reject unrelated changes, duplicated ownership, hidden cross-module coupling, and abstractions
-  whose complexity is disproportionate to the task.
+- Reject unrelated changes, duplicated ownership, hidden cross-module coupling, leftover
+  code/comments/hints referencing removed features or paths, and abstractions whose complexity is
+  disproportionate to the task. Keep both production code and tests as simple and clear as possible.
 - Confirm canonical documentation is updated only when its owned contract changes.
 
 ### Financial data, sync, and authentication safety
@@ -128,7 +129,11 @@ When relevant to the diff, verify that:
 
 ### Tests and verification evidence
 
-- Require focused tests for changed behavior at the lowest useful layer.
+- Require focused, readable tests for changed behavior at the lowest useful layer.
+- Reject tests written or retained for removed code (including negative assertions proving a deleted
+  path is absent) and flag AI test anti-patterns: tautological assertions restating implementation
+  logic, over-mocking internal collaborators instead of real boundaries, brittle coupling to internal
+  call counts/private mechanics, and redundant combinatorial test bloat across identical branches.
 - Ensure tests would fail for realistic regressions rather than merely restating the implementation.
 - Check important boundaries, negative cases, and recovery paths without demanding repetitive or
   speculative test cases.

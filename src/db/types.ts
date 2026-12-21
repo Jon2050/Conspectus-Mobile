@@ -18,8 +18,14 @@ export interface BrowserDbRuntime {
   getGeneration?(): number;
 }
 
+export interface PreparedSqliteSnapshot {
+  readonly snapshotBytes: Uint8Array;
+  dispose(): void;
+}
+
 export interface BrowserDbRuntimeOpenOptions {
   readonly canApply?: () => boolean;
+  readonly preparedSnapshot?: PreparedSqliteSnapshot;
 }
 
 export interface AccountRecord {
