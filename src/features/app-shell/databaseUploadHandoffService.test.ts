@@ -1,4 +1,5 @@
 // Verifies OneDrive upload orchestration for exported SQLite snapshots and sync metadata.
+import { createHash } from 'node:crypto';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -171,11 +172,13 @@ describe('database upload handoff service', () => {
       '"etag-1"',
       expect.any(Function),
     );
+    const expectedSha256 = createHash('sha256').update(exportedBytes).digest('hex');
     expect(cacheStore.writeSnapshot).toHaveBeenCalledWith({
       binding: DRIVE_ITEM_BINDING,
       metadata: {
         eTag: '"etag-2"',
         lastSyncAtIso: '2026-03-11T10:15:00.000Z',
+        sha256: expectedSha256,
       },
       dbBytes: exportedBytes,
     });

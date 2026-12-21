@@ -14,6 +14,7 @@ import { resolveAppCacheStore } from './cacheStoreResolver';
 import { resolveAppDbRuntime } from './dbRuntimeResolver';
 import { resolveAppGraphClient } from './graphClientResolver';
 import { resolveAppSnapshotValidator } from './snapshotValidatorResolver';
+import { createPreparedSnapshotSlot } from './startupDbRuntimeSync';
 
 export interface DatabaseConflictRecoveryProgress {
   readonly loadedBytes: number;
@@ -119,6 +120,7 @@ export const createDatabaseConflictRecoveryService = (
       syncStateStore.setSyncing(downloadingMessage, { branch: DEFAULT_CONFLICT_RECOVERY_BRANCH });
       dbRuntime.close();
 
+      const preparedSlot = createPreparedSnapshotSlot(signal);
       try {
         const metadata = await graphClient.getFileMetadata(binding, signal);
         const snapshot = await snapshotService.downloadAndCacheSnapshot(
@@ -130,11 +132,20 @@ export const createDatabaseConflictRecoveryService = (
             recoveryOptions?.onProgress?.({ loadedBytes, totalBytes });
           },
           signal,
+          {
+            onPreparedSnapshot: (prepared) => {
+              preparedSlot.set(prepared);
+            },
+          },
         );
 
         if (!canApply()) throw new Error('Database recovery was superseded.');
         dbRuntime.close();
-        await dbRuntime.open(snapshot.dbBytes, { canApply });
+        const preparedSnapshot = preparedSlot.get();
+        await dbRuntime.open(snapshot.dbBytes, {
+          canApply,
+          ...(preparedSnapshot === undefined ? {} : { preparedSnapshot }),
+        });
         if (!canApply()) throw new Error('Database recovery was superseded.');
         if (expectedIdentity !== undefined && expectedIdentity !== null) {
           options.session?.adopt(expectedIdentity, snapshot.metadata.eTag);
@@ -147,6 +158,8 @@ export const createDatabaseConflictRecoveryService = (
         const message = toErrorMessage(error, failureMessage);
         setRecoveryError(message);
         throw error instanceof Error ? error : new Error(message);
+      } finally {
+        preparedSlot.dispose();
       }
     },
   };

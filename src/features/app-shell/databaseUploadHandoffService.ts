@@ -5,6 +5,7 @@ import type { DriveItemBinding, GraphClient } from '@graph';
 import {
   appSelectedDriveItemBindingStore,
   appSyncStateStore,
+  computeSha256Hex,
   withRequestDeadline,
   type SyncStateStore,
 } from '@shared';
@@ -283,11 +284,14 @@ export const createDatabaseUploadHandoffService = (
 
       try {
         assertContext();
+        const sha256 = await computeSha256Hex(dbBytes);
+        assertContext();
         await cacheStore.writeSnapshot({
           binding,
           metadata: {
             eTag: uploadResult.eTag,
             lastSyncAtIso: now().toISOString(),
+            ...(sha256 === undefined ? {} : { sha256 }),
           },
           dbBytes,
         });

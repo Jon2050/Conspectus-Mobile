@@ -60,4 +60,34 @@ describe('sql.js loader', () => {
     await expect(loader.load()).resolves.toBe(sqlJsRuntime);
     expect(initSqlJsFactory).toHaveBeenCalledTimes(2);
   });
+
+  it('deduplicates concurrent preload and runtime loads and recovers cleanly if preload fails', async () => {
+    const sqlJsRuntime = createStubSqlJsRuntime();
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<SqlJsStatic>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    const initSqlJsFactory = vi
+      .fn<(config?: SqlJsConfig) => Promise<SqlJsStatic>>()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(sqlJsRuntime);
+    const loader = createSqlJsLoader({
+      initSqlJsFactory,
+      resolveWasmAssetUrl: () => '/assets/sql-wasm.wasm',
+    });
+
+    const preload = loader.load();
+    const concurrentConsumer = loader.load();
+    expect(initSqlJsFactory).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error('offline wasm fetch failure'));
+    await expect(preload).rejects.toMatchObject({ code: 'db_runtime_init_failed' });
+    await expect(concurrentConsumer).rejects.toMatchObject({ code: 'db_runtime_init_failed' });
+
+    const retryA = loader.load();
+    const retryB = loader.load();
+    await expect(Promise.all([retryA, retryB])).resolves.toEqual([sqlJsRuntime, sqlJsRuntime]);
+    expect(initSqlJsFactory).toHaveBeenCalledTimes(2);
+    expect(performance.getEntriesByName('conspectus:wasm', 'measure')).toHaveLength(1);
+  });
 });

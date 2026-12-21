@@ -22,8 +22,11 @@ Infer the target and acceptance criteria from the request and Git state. Ask onl
 would materially change the review target.
 
 - **Code review:** Record the base/head commit IDs and which committed, staged, unstaged, and
-  relevant untracked changes are included. Review the selected changes and their direct effects.
-  Apply the criteria and verdict rules in the canonical
+  relevant untracked changes are included. Review the selected changes and their direct effects,
+  checking that both production code and tests stay as simple and readable as possible with zero
+  leftover references or tests for removed features/paths and no AI test anti-patterns (tautological
+  assertions, over-mocking, brittle implementation coupling, or combinatorial bloat). Apply the
+  criteria and verdict rules in the canonical
   [code-review prompt](../../../docs/prompts/Code-Review-Prompt-Template.md).
 - **Plan review:** Identify the supplied plan file or text, its requirements, and the current
   source revision it assumes. Check feasibility against existing code, ownership boundaries,

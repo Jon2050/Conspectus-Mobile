@@ -171,4 +171,61 @@ describe('dexie cache store', () => {
 
     rawDatabase.close();
   });
+
+  it('persists optional sha256 digests and remains readable for legacy entries without sha256', async () => {
+    const hashedSnapshot = createSnapshot({
+      metadata: {
+        eTag: '"etag-hashed"',
+        lastSyncAtIso: '2026-03-11T09:30:00.000Z',
+        sha256: 'a'.repeat(64),
+      },
+    });
+    await cacheStore.writeSnapshot(hashedSnapshot);
+    await expect(cacheStore.readMetadata?.(hashedSnapshot.binding)).resolves.toEqual(
+      hashedSnapshot.metadata,
+    );
+    await expect(cacheStore.readSnapshot(hashedSnapshot.binding)).resolves.toEqual(hashedSnapshot);
+
+    const legacyBinding: CachedFileBinding = {
+      driveId: 'drive-legacy',
+      itemId: 'item-legacy',
+      name: 'Legacy.db',
+      parentPath: '/',
+    };
+    const legacyBytes = Uint8Array.from([9, 9, 9]);
+    cacheStore.closeConnections();
+
+    const rawDatabase = new Dexie(databaseName);
+    rawDatabase.version(1).stores(STORE_SCHEMAS);
+    await rawDatabase.open();
+    await rawDatabase.table('databaseSnapshots').put({
+      driveId: legacyBinding.driveId,
+      itemId: legacyBinding.itemId,
+      dbBytes: legacyBytes,
+    });
+    await rawDatabase.table('syncMetadata').put({
+      driveId: legacyBinding.driveId,
+      itemId: legacyBinding.itemId,
+      name: legacyBinding.name,
+      parentPath: legacyBinding.parentPath,
+      eTag: '"etag-legacy"',
+      lastSyncAtIso: '2026-03-10T08:00:00.000Z',
+    });
+    rawDatabase.close();
+
+    const legacyMetadata = await cacheStore.readMetadata?.(legacyBinding);
+    expect(legacyMetadata).toEqual({
+      eTag: '"etag-legacy"',
+      lastSyncAtIso: '2026-03-10T08:00:00.000Z',
+    });
+    expect('sha256' in legacyMetadata!).toBe(false);
+    await expect(cacheStore.readSnapshot(legacyBinding)).resolves.toEqual({
+      binding: legacyBinding,
+      metadata: {
+        eTag: '"etag-legacy"',
+        lastSyncAtIso: '2026-03-10T08:00:00.000Z',
+      },
+      dbBytes: legacyBytes,
+    });
+  });
 });

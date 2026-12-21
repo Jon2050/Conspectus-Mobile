@@ -1,11 +1,16 @@
-import { measurePhase } from '@shared';
+import { computeSha256Hex, measurePhase } from '@shared';
 // Downloads a OneDrive SQLite DB snapshot, validates its integrity, and caches it for verified startup reuse.
 import type { CacheStore, CachedDatabaseSnapshot } from '@cache';
 import { DbRuntimeError, hasSqliteHeader } from '@db';
-import type { CachedDatabaseSnapshotValidator } from '@db';
+import type { CachedDatabaseSnapshotValidator, PreparedSqliteSnapshot } from '@db';
 export { createSqliteSnapshotValidator, type CachedDatabaseSnapshotValidator } from '@db';
-import { createSqliteSnapshotValidator } from '@db';
+import { createPreparedSqliteSnapshotValidator } from '@db';
 import type { DriveItemBinding, GraphClient, GraphFileMetadata } from '@graph';
+import { createPreparedSnapshotSlot } from './startupDbRuntimeSync';
+
+export interface DownloadAndCacheSnapshotOptions {
+  readonly onPreparedSnapshot?: (prepared: PreparedSqliteSnapshot) => void;
+}
 
 export interface CachedDatabaseSnapshotService {
   downloadAndCacheSnapshot(
@@ -13,6 +18,7 @@ export interface CachedDatabaseSnapshotService {
     metadata: GraphFileMetadata,
     onProgress?: (loadedBytes: number, totalBytes: number | null) => void,
     signal?: AbortSignal,
+    options?: DownloadAndCacheSnapshotOptions,
   ): Promise<CachedDatabaseSnapshot>;
 }
 
@@ -66,7 +72,7 @@ export const createCachedDatabaseSnapshotService = (
   options: CreateCachedDatabaseSnapshotServiceOptions = {},
 ): CachedDatabaseSnapshotService => {
   const now = options.now ?? (() => new Date());
-  const snapshotValidator = options.snapshotValidator ?? createSqliteSnapshotValidator();
+  const snapshotValidator = options.snapshotValidator ?? createPreparedSqliteSnapshotValidator();
 
   return {
     async downloadAndCacheSnapshot(
@@ -74,6 +80,7 @@ export const createCachedDatabaseSnapshotService = (
       metadata: GraphFileMetadata,
       onProgress?: (loadedBytes: number, totalBytes: number | null) => void,
       signal?: AbortSignal,
+      downloadOptions?: DownloadAndCacheSnapshotOptions,
     ): Promise<CachedDatabaseSnapshot> {
       const downloadUrl =
         metadata.downloadUrl ?? (await graphClient.getFileDownloadUrl(binding, signal));
@@ -88,25 +95,49 @@ export const createCachedDatabaseSnapshotService = (
         if (latest.eTag !== metadata.eTag || latest.sizeBytes !== metadata.sizeBytes)
           throw new SnapshotVersionError();
       }
-      await measurePhase('validate', () => snapshotValidator.validate(dbBytes, signal));
 
-      const snapshot: CachedDatabaseSnapshot = {
-        binding,
-        metadata: {
-          eTag: metadata.eTag,
-          lastSyncAtIso: now().toISOString(),
-        },
-        dbBytes,
-      };
+      const preparedSlot = createPreparedSnapshotSlot(signal);
 
-      signal?.throwIfAborted();
       try {
-        await measurePhase('cache-write', () => cacheStore.writeSnapshot(snapshot));
-      } catch (error) {
-        throw new SnapshotCacheError(error);
-      }
+        if (
+          downloadOptions?.onPreparedSnapshot !== undefined &&
+          snapshotValidator.validateAndPrepare !== undefined
+        ) {
+          const prepared = await measurePhase('validate', () =>
+            snapshotValidator.validateAndPrepare!(dbBytes, signal),
+          );
+          preparedSlot.set(prepared);
+        } else {
+          await measurePhase('validate', () => snapshotValidator.validate(dbBytes, signal));
+        }
 
-      return snapshot;
+        const sha256 = await computeSha256Hex(dbBytes);
+        const snapshot: CachedDatabaseSnapshot = {
+          binding,
+          metadata: {
+            eTag: metadata.eTag,
+            lastSyncAtIso: now().toISOString(),
+            ...(sha256 === undefined ? {} : { sha256 }),
+          },
+          dbBytes,
+        };
+
+        signal?.throwIfAborted();
+        try {
+          await measurePhase('cache-write', () => cacheStore.writeSnapshot(snapshot));
+        } catch (error) {
+          throw new SnapshotCacheError(error);
+        }
+
+        signal?.throwIfAborted();
+        const prepared = preparedSlot.take();
+        if (prepared !== undefined) {
+          downloadOptions?.onPreparedSnapshot?.(prepared);
+        }
+        return snapshot;
+      } finally {
+        preparedSlot.dispose();
+      }
     },
   };
 };

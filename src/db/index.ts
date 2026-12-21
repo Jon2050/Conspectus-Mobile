@@ -13,6 +13,7 @@ export {
   type CreateTransferInput,
   type CreateTransferBatchResult,
   type CreateTransferResult,
+  type PreparedSqliteSnapshot,
   type TransferRecord,
 } from './types';
 export {
@@ -50,9 +51,10 @@ export {
   type DbRuntimeErrorCode,
 } from './dbRuntimeErrors';
 export { appSqlJsLoader, createSqlJsLoader, type SqlJsLoader } from './sqlJsLoader';
-export { createWorkerSnapshotValidator } from './workerSnapshotValidator';
 export {
+  createPreparedSqliteSnapshotValidator,
   createSqliteSnapshotValidator,
+  prepareValidatedSqliteSnapshot,
   validateOpenedConspectusDatabase,
   type CachedDatabaseSnapshotValidator,
 } from './snapshotValidation';

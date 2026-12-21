@@ -1,10 +1,12 @@
 // Verifies the startup freshness decision tree for online/offline cache usage and deterministic fallback states.
-import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createStartupFreshnessService } from './startupFreshnessService';
 import { MissingFileRecoveryError } from './missingFileRecoveryService';
 
 import type { CacheStore, CachedDatabaseSnapshot } from '@cache';
+import { DbRuntimeError } from '@db';
 import type { DriveItemBinding, GraphClient, GraphError, GraphFileMetadata } from '@graph';
 
 const DRIVE_ITEM_BINDING: DriveItemBinding = {
@@ -100,6 +102,241 @@ const createGraphError = (
 });
 
 describe('startup freshness service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('skips full SQL validation on online_unchanged when stored SHA-256 matches cached bytes', async () => {
+    const dbBytes = Uint8Array.from([0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 1, 2, 3, 4]);
+    const sha256 = createHash('sha256').update(dbBytes).digest('hex');
+    const cachedSnapshot = createSnapshot({
+      metadata: {
+        eTag: '"etag-1"',
+        lastSyncAtIso: '2026-03-11T09:45:00.000Z',
+        sha256,
+      },
+      dbBytes,
+    });
+    const validateCachedSnapshot = vi.fn(async () => {});
+    const validateAndPrepareCachedSnapshot = vi.fn(async () => ({
+      snapshotBytes: cachedSnapshot.dbBytes,
+      dispose: vi.fn(),
+    }));
+    const cache = {
+      ...createCacheStore(cachedSnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshots = createSnapshotService(createSnapshot());
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cache,
+      snapshots,
+      { validateCachedSnapshot, validateAndPrepareCachedSnapshot },
+    );
+
+    const decision = await service.resolve(DRIVE_ITEM_BINDING, true);
+    expect(decision).toMatchObject({
+      kind: 'ready',
+      branch: 'online_unchanged',
+      snapshot: cachedSnapshot,
+    });
+    expect(validateCachedSnapshot).not.toHaveBeenCalled();
+    expect(validateAndPrepareCachedSnapshot).not.toHaveBeenCalled();
+    expect(cache.clearSnapshot).not.toHaveBeenCalled();
+    expect(snapshots.downloadAndCacheSnapshot).not.toHaveBeenCalled();
+    expect(performance.getEntriesByName('conspectus:validate', 'measure')).toHaveLength(1);
+  });
+
+  it('clears cache and downloads fresh when cached bytes fail SHA-256 verification', async () => {
+    const originalBytes = Uint8Array.from([1, 2, 3, 4]);
+    const sha256 = createHash('sha256').update(originalBytes).digest('hex');
+    const corruptedBytes = Uint8Array.from([1, 2, 99, 4]);
+    const corruptedSnapshot = createSnapshot({
+      metadata: {
+        eTag: '"etag-1"',
+        lastSyncAtIso: '2026-03-11T09:45:00.000Z',
+        sha256,
+      },
+      dbBytes: corruptedBytes,
+    });
+    const freshSnapshot = createSnapshot({ dbBytes: originalBytes });
+    const cache = {
+      ...createCacheStore(corruptedSnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshots = createSnapshotService(freshSnapshot);
+    const validateCachedSnapshot = vi.fn(async () => {});
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cache,
+      snapshots,
+      { validateCachedSnapshot },
+    );
+
+    const decision = await service.resolve(DRIVE_ITEM_BINDING, true);
+    expect(decision).toMatchObject({
+      kind: 'ready',
+      branch: 'online_changed',
+      snapshot: freshSnapshot,
+    });
+    expect(validateCachedSnapshot).not.toHaveBeenCalled();
+    expect(cache.clearSnapshot).toHaveBeenCalledWith(DRIVE_ITEM_BINDING);
+    expect(snapshots.downloadAndCacheSnapshot).toHaveBeenCalledOnce();
+  });
+
+  it('clears cache and downloads fresh when stored SHA-256 is malformed or WebCrypto is unavailable', async () => {
+    const malformedSnapshot = createSnapshot({
+      metadata: {
+        eTag: '"etag-1"',
+        lastSyncAtIso: '2026-03-11T09:45:00.000Z',
+        sha256: 'not-a-valid-sha256',
+      },
+    });
+    const freshSnapshot = createSnapshot();
+    const cache = {
+      ...createCacheStore(malformedSnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshots = createSnapshotService(freshSnapshot);
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cache,
+      snapshots,
+    );
+
+    await expect(service.resolve(DRIVE_ITEM_BINDING, true)).resolves.toMatchObject({
+      kind: 'ready',
+      branch: 'online_changed',
+    });
+    expect(cache.clearSnapshot).toHaveBeenCalledWith(DRIVE_ITEM_BINDING);
+    expect(snapshots.downloadAndCacheSnapshot).toHaveBeenCalledOnce();
+
+    vi.stubGlobal('crypto', {});
+    const hashedSnapshot = createSnapshot({
+      metadata: {
+        eTag: '"etag-1"',
+        lastSyncAtIso: '2026-03-11T09:45:00.000Z',
+        sha256: 'a'.repeat(64),
+      },
+    });
+    const cacheNoCrypto = {
+      ...createCacheStore(hashedSnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshotsNoCrypto = createSnapshotService(freshSnapshot);
+    const serviceNoCrypto = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cacheNoCrypto,
+      snapshotsNoCrypto,
+    );
+
+    await expect(serviceNoCrypto.resolve(DRIVE_ITEM_BINDING, true)).resolves.toMatchObject({
+      kind: 'ready',
+      branch: 'online_changed',
+    });
+    expect(cacheNoCrypto.clearSnapshot).toHaveBeenCalledWith(DRIVE_ITEM_BINDING);
+    expect(snapshotsNoCrypto.downloadAndCacheSnapshot).toHaveBeenCalledOnce();
+  });
+
+  it('falls back seamlessly to full validation for legacy cached entries without sha256', async () => {
+    const legacySnapshot = createSnapshot();
+    const dispose = vi.fn();
+    const prepared = { snapshotBytes: legacySnapshot.dbBytes, dispose };
+    const validateAndPrepareCachedSnapshot = vi.fn(async () => prepared);
+    const onPreparedSnapshot = vi.fn();
+    const cache = {
+      ...createCacheStore(legacySnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshots = createSnapshotService(createSnapshot());
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cache,
+      snapshots,
+      { validateAndPrepareCachedSnapshot },
+    );
+
+    const decision = await service.resolve(
+      DRIVE_ITEM_BINDING,
+      true,
+      undefined,
+      'reuse_if_current',
+      {
+        onPreparedSnapshot,
+      },
+    );
+    expect(decision).toMatchObject({
+      kind: 'ready',
+      branch: 'online_unchanged',
+      snapshot: legacySnapshot,
+    });
+    expect(validateAndPrepareCachedSnapshot).toHaveBeenCalledWith(
+      legacySnapshot.dbBytes,
+      undefined,
+    );
+    expect(onPreparedSnapshot).toHaveBeenCalledWith(prepared);
+    expect(cache.clearSnapshot).not.toHaveBeenCalled();
+    expect(snapshots.downloadAndCacheSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('classifies db_runtime_init_failed as retryable db_runtime_open_failed instead of database_invalid', async () => {
+    const snapshots = createSnapshotService(
+      new DbRuntimeError('db_runtime_init_failed', 'Failed to load WASM'),
+    );
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      createCacheStore(null),
+      snapshots,
+    );
+
+    await expect(service.resolve(DRIVE_ITEM_BINDING, true)).resolves.toMatchObject({
+      kind: 'error',
+      branch: 'db_runtime_open_failed',
+      syncState: 'error',
+      snapshot: null,
+      failure: {
+        code: 'db_runtime_init_failed',
+      },
+    });
+  });
+
+  it('preserves legacy cache and classifies db_runtime_init_failed without clearing or re-downloading', async () => {
+    const legacySnapshot = createSnapshot();
+    const cache = {
+      ...createCacheStore(legacySnapshot),
+      clearSnapshot: vi.fn(async () => {}),
+    };
+    const snapshots = createSnapshotService(createSnapshot());
+    const service = createStartupFreshnessService(
+      createGraphClient(createMetadata()),
+      cache,
+      snapshots,
+      {
+        validateAndPrepareCachedSnapshot: vi.fn(async () => {
+          throw new DbRuntimeError('db_runtime_init_failed', 'Failed to load WASM');
+        }),
+      },
+    );
+    const onPreparedSnapshot = vi.fn();
+
+    await expect(
+      service.resolve(DRIVE_ITEM_BINDING, true, undefined, 'reuse_if_current', {
+        onPreparedSnapshot,
+      }),
+    ).resolves.toMatchObject({
+      kind: 'error',
+      branch: 'db_runtime_open_failed',
+      syncState: 'error',
+      snapshot: null,
+      failure: {
+        code: 'db_runtime_init_failed',
+      },
+    });
+    expect(onPreparedSnapshot).not.toHaveBeenCalled();
+    expect(cache.clearSnapshot).not.toHaveBeenCalled();
+    expect(snapshots.downloadAndCacheSnapshot).not.toHaveBeenCalled();
+  });
+
   it('recovers a corrupt matching entry with a targeted clear and download', async () => {
     const cache = { ...createCacheStore(createSnapshot()), clearSnapshot: vi.fn(async () => {}) };
     const snapshots = createSnapshotService(createSnapshot());

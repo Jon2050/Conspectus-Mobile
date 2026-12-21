@@ -2,13 +2,14 @@
 import type { BindParams, Database, QueryExecResult, SqlJsStatic } from 'sql.js';
 
 import { DbRuntimeError, toDbRuntimeError } from './dbRuntimeErrors';
+import { consumePreparedSqliteDatabase } from './preparedSqliteSnapshot';
 import { hasSqliteHeader } from './sqliteFileSignature';
 import { appSqlJsLoader, type SqlJsLoader } from './sqlJsLoader';
 import type { BrowserDbRuntime, BrowserDbRuntimeOpenOptions } from './types';
 
 const FOREIGN_KEYS_PRAGMA_VALUE = 1;
 
-const applyRequiredPragmas = (database: Database): void => {
+export const applyRequiredPragmas = (database: Database): void => {
   try {
     database.exec('PRAGMA foreign_keys = ON;');
     const pragmaResult = database.exec('PRAGMA foreign_keys;');
@@ -57,6 +58,22 @@ const isBrowserDbRuntime = (value: unknown): value is BrowserDbRuntime => {
   );
 };
 
+export const assertSqliteSnapshotBytes = (snapshotBytes: Uint8Array): void => {
+  if (snapshotBytes.length === 0) {
+    throw new DbRuntimeError(
+      'db_open_failed',
+      'The cached SQLite snapshot payload was empty and could not be opened.',
+    );
+  }
+
+  if (!hasSqliteHeader(snapshotBytes)) {
+    throw new DbRuntimeError(
+      'db_open_failed',
+      'The cached SQLite snapshot payload is not a valid SQLite database file.',
+    );
+  }
+};
+
 export const createBrowserDbRuntime = (
   sqlJsLoader: SqlJsLoader = appSqlJsLoader,
 ): BrowserDbRuntime => {
@@ -80,25 +97,18 @@ export const createBrowserDbRuntime = (
       snapshotBytes: Uint8Array,
       options: BrowserDbRuntimeOpenOptions = {},
     ): Promise<void> {
-      if (snapshotBytes.length === 0) {
-        throw new DbRuntimeError(
-          'db_open_failed',
-          'The cached SQLite snapshot payload was empty and could not be opened.',
-        );
-      }
-
       if (options.canApply !== undefined && !options.canApply()) {
         return;
       }
 
-      if (!hasSqliteHeader(snapshotBytes)) {
-        throw new DbRuntimeError(
-          'db_open_failed',
-          'The cached SQLite snapshot payload is not a valid SQLite database file.',
-        );
-      }
+      assertSqliteSnapshotBytes(snapshotBytes);
 
-      if (sqlJsRuntime === null) {
+      let nextDatabase: Database | null =
+        options.preparedSnapshot === undefined
+          ? null
+          : consumePreparedSqliteDatabase(options.preparedSnapshot, snapshotBytes, sqlJsLoader);
+
+      if (nextDatabase === null && sqlJsRuntime === null) {
         try {
           sqlJsRuntime = await sqlJsLoader.load();
         } catch (error) {
@@ -111,13 +121,18 @@ export const createBrowserDbRuntime = (
       }
 
       if (options.canApply !== undefined && !options.canApply()) {
+        nextDatabase?.close();
         return;
       }
 
-      let nextDatabase: Database | null = null;
-
       try {
-        nextDatabase = new sqlJsRuntime.Database(snapshotBytes);
+        if (nextDatabase === null) {
+          if (sqlJsRuntime === null) {
+            throw new Error('SQLite runtime was not initialized.');
+          }
+          nextDatabase = new sqlJsRuntime.Database(snapshotBytes);
+        }
+        // Re-verify required connection PRAGMAs on adoption as defense-in-depth.
         applyRequiredPragmas(nextDatabase);
 
         if (options.canApply !== undefined && !options.canApply()) {

@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createBrowserDbRuntime } from './browserDbRuntime';
-import { createSqliteSnapshotValidator } from './snapshotValidation';
+import {
+  createPreparedSqliteSnapshotValidator,
+  createSqliteSnapshotValidator,
+  prepareValidatedSqliteSnapshot,
+} from './snapshotValidation';
 import { createNodeSqlJsRuntimeLoader } from '../shared/testUtils/dbIntegration';
 
 const schema = fs.readFileSync('docs/reference/conspectus-live-schema.sql', 'utf8');
@@ -23,6 +27,49 @@ const snapshot = async (sql: string) => {
 };
 const validator = () =>
   createSqliteSnapshotValidator(createBrowserDbRuntime(createNodeSqlJsRuntimeLoader()));
+
+const createCountingSqlJsLoader = async (options: { onFirstExec?: () => void } = {}) => {
+  const loader = createNodeSqlJsRuntimeLoader();
+  const sql = await loader.load();
+  const OriginalDatabase = sql.Database;
+  let databaseOpenCount = 0;
+  let closeCount = 0;
+
+  const WrappedDatabase = function (
+    this: unknown,
+    ...args: ConstructorParameters<typeof OriginalDatabase>
+  ) {
+    databaseOpenCount += 1;
+    const instance = new OriginalDatabase(...args);
+    const originalClose = instance.close.bind(instance);
+    instance.close = (() => {
+      closeCount += 1;
+      return originalClose();
+    }) as typeof instance.close;
+    if (options.onFirstExec !== undefined) {
+      let armed = true;
+      const originalExec = instance.exec.bind(instance);
+      instance.exec = ((sqlText: string, params?: Parameters<typeof instance.exec>[1]) => {
+        if (armed) {
+          armed = false;
+          options.onFirstExec!();
+        }
+        return originalExec(sqlText, params);
+      }) as typeof instance.exec;
+    }
+    return instance;
+  } as unknown as typeof OriginalDatabase;
+
+  return {
+    loader: { load: async () => ({ ...sql, Database: WrappedDatabase }) },
+    getOpenCount: () => databaseOpenCount,
+    getCloseCount: () => closeCount,
+    resetCounts: () => {
+      databaseOpenCount = 0;
+      closeCount = 0;
+    },
+  };
+};
 
 describe('snapshot import validation', () => {
   it('accepts the unchanged desktop schema and its reference data', async () => {
@@ -69,6 +116,55 @@ describe('snapshot import validation', () => {
     await expect(validator().validate(new Uint8Array([1, 2, 3]))).rejects.toMatchObject({
       code: 'db_open_failed',
     });
+  });
+
+  it('validates and adopts a snapshot with a single sql.js Database instantiation', async () => {
+    const { loader, getOpenCount, getCloseCount } = await createCountingSqlJsLoader();
+    const bytes = await snapshot(schema + referenceData);
+    const runtime = createBrowserDbRuntime(loader);
+    const preparedValidator = createPreparedSqliteSnapshotValidator(loader);
+
+    try {
+      const prepared = await preparedValidator.validateAndPrepare(bytes);
+      expect(getOpenCount()).toBe(1);
+
+      await runtime.open(bytes, { preparedSnapshot: prepared });
+      expect(getOpenCount()).toBe(1);
+      expect(getCloseCount()).toBe(0);
+      expect(runtime.isOpen()).toBe(true);
+      expect(runtime.exec('PRAGMA foreign_keys;')[0]?.values).toEqual([[1]]);
+      expect(runtime.exec('SELECT COUNT(*) FROM account;')[0]?.values).toEqual([[3]]);
+    } finally {
+      runtime.close();
+      expect(getCloseCount()).toBe(1);
+    }
+  });
+
+  it('closes the opened Database immediately when single-open validation fails or is aborted', async () => {
+    const abortController = new AbortController();
+    let shouldAbortOnExec = false;
+    const { loader, getCloseCount, resetCounts } = await createCountingSqlJsLoader({
+      onFirstExec: () => {
+        if (shouldAbortOnExec) {
+          shouldAbortOnExec = false;
+          abortController.abort();
+        }
+      },
+    });
+    const invalidBytes = await snapshot('CREATE TABLE other(x);');
+    const validBytes = await snapshot(schema + referenceData);
+
+    await expect(prepareValidatedSqliteSnapshot(invalidBytes, loader)).rejects.toMatchObject({
+      code: 'db_open_failed',
+    });
+    expect(getCloseCount()).toBe(1);
+
+    resetCounts();
+    shouldAbortOnExec = true;
+    await expect(
+      prepareValidatedSqliteSnapshot(validBytes, loader, abortController.signal),
+    ).rejects.toThrow();
+    expect(getCloseCount()).toBe(1);
   });
 });
 

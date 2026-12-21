@@ -18,10 +18,11 @@ Expected public interfaces (`src/db/index.ts`):
   Export restores and verifies required connection PRAGMAs even when export fails. Failed pragma
   restoration closes the runtime; `getGeneration()` identifies connection replacement or closure.
 - `DbRuntimeError` + `DbRuntimeErrorCode`: deterministic runtime/open failure codes for startup handling.
-- `createSqliteSnapshotValidator` and `createWorkerSnapshotValidator`: import compatibility checks
-  against required desktop columns/primary keys, primary-account topology, lookup rows, integrity
-  and foreign/logical references. Production validates snapshots of at least 1 MiB in a disposable,
-  cancellable worker; validation never changes the schema. WASM loads emit local performance entries.
+- `createSqliteSnapshotValidator`, `prepareValidatedSqliteSnapshot`, and `createPreparedSqliteSnapshotValidator`:
+  import compatibility checks against required desktop columns/primary keys, primary-account
+  topology, lookup rows, integrity and foreign/logical references. Returns a disposable
+  `PreparedSqliteSnapshot` for single-open runtime adoption without double SQLite parsing.
+  Validation never changes the schema. WASM loads emit local performance entries.
 - `AccountRecord`: normalized account row shape for Accounts UI.
 - `createTransferMonthQueryService` + `getEpochDayMonthBounds`: inclusive epoch-day month filtering for transfer list reads.
 - `createTransferMutationService`: atomic replacement/deletion with original-row checks and balance reversal.

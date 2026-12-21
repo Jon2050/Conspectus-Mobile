@@ -347,21 +347,31 @@ they are fresh.
 
 Startup and forced-refresh orchestration follows this sequence:
 
-1. Resolve the authenticated account and its stored file binding. Bootstrap stays in a loading
-   state until authentication and the first database decision complete; no timer declares readiness.
+1. Resolve the authenticated account and its stored file binding while preloading the `sql.js` WASM
+   runtime concurrently. Bootstrap stays in a loading state until authentication and the first
+   database decision complete; no timer declares readiness.
 2. Require online connectivity and fetch current Graph metadata, including the eTag and, when
    supplied, its download URL. `databaseRefreshController` coalesces requests for the same session.
 3. Reuse an already open, clean runtime only when its own account/file/version/generation still
    matches the remote version. This path reads no cached bytes, reopens no SQLite connection,
    preserves active forms/receipt analysis, and emits no success toast.
-4. Otherwise, inspect cache metadata separately, validate a matching cached snapshot or download
-   the current file. Forced refresh skips cache reads. Downloads recheck remote metadata before
-   promotion so a concurrent replacement cannot attach newer metadata to older bytes.
-5. Validate size, SQLite signature, integrity, required columns and integer primary keys, unique
-   primary income/spendings accounts, transfer types, and declared/logical references. The DB module
-   owns validation and performs no schema migration. Snapshots at least 1 MiB are validated in a
-   disposable worker; smaller files use the cached WASM runtime directly. Cancellation terminates
-   workers. Cache persistence must succeed before opening an imported snapshot for use.
+4. Otherwise, inspect cache metadata separately, verify a matching cached snapshot or download the
+   current file. Forced refresh skips cache reads. Downloads recheck remote metadata before
+   promotion so a concurrent replacement cannot attach newer metadata to older bytes. Validated
+   downloads and accepted uploads persist a SHA-256 digest in cache metadata alongside the eTag.
+5. Verify cached or imported snapshots before opening them for use:
+   - Matching cached snapshots with a stored SHA-256 digest verify byte integrity via SHA-256 instead
+     of repeating full SQLite scans. Missing digests (legacy cache entries) fall back to full SQL
+     validation, while digest mismatches or malformed digests clear the damaged cache entry and
+     recover via fresh OneDrive download.
+   - Fresh downloads and unhashed cached snapshots validate size, SQLite signature, integrity,
+     required columns and integer primary keys, unique primary income/spendings accounts, transfer
+     types, and declared/logical references through a disposable prepared SQLite handle that
+     `browserDbRuntime` adopts without re-parsing bytes. The DB module owns validation and performs
+     no schema migration; any validation, cache-persistence, cancellation, or supersession failure
+     disposes the handle before adoption, and cache persistence must succeed before opening an
+     imported snapshot for use.
+
 6. Close or withhold the database runtime when authentication, metadata, download, validation, or
    connectivity fails.
 
@@ -374,7 +384,8 @@ Consequences:
 - Transient Graph network failures use a small capped retry policy; authentication, permission,
   binding, conflict, and validation failures fail fast into explicit recovery states.
 - Settings remains accessible when financial routes are unavailable.
-- Session invalidation aborts superseded Graph/worker work as well as guarding result publication.
+- Session invalidation aborts superseded Graph and snapshot preparation work as well as guarding
+  result publication.
   Graph reads include body-consumption deadlines (30 seconds for metadata/browse/URLs, 120 seconds
   for database download); catalog requests have a 5-second deadline and no automatic retry.
   Startup uses at most three transient attempts, exponential backoff and Retry-After capped at

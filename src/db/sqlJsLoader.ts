@@ -32,6 +32,7 @@ export const createSqlJsLoader = (options: CreateSqlJsLoaderOptions = {}): SqlJs
         runtimePromise = initSqlJsFactory({
           locateFile: createLocateFileResolver(wasmAssetUrl),
         }).finally(() => {
+          performance.clearMeasures('conspectus:wasm');
           performance.measure('conspectus:wasm', { start, end: performance.now() });
         });
       }

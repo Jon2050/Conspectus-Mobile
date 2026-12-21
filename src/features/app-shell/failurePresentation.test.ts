@@ -16,6 +16,17 @@ describe('operation failure presentation', () => {
       action,
     });
   });
+  it('maps db_runtime_init_failed to a retryable runtime-init failure', () => {
+    expect(
+      presentOperationFailure({
+        code: 'db_runtime_init_failed',
+        message: 'Private technical detail',
+      }),
+    ).toEqual({
+      messageKey: 'sync.dbRuntimeError.initFailed',
+      action: 'retry',
+    });
+  });
   it('does not expose unknown diagnostic text', () => {
     expect(presentOperationFailure(new Error('Private technical detail'))).toEqual({
       messageKey: 'sync.failure.unexpected',

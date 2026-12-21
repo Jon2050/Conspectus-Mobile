@@ -4,7 +4,7 @@
   import { get, type Readable } from 'svelte/store';
   import { _ } from 'svelte-i18n';
   import type { DriveItemBinding } from '@graph';
-  import { appTransferMonthQueryService, type TransferRecord } from '@db';
+  import { appSqlJsLoader, appTransferMonthQueryService, type TransferRecord } from '@db';
   import EditTransferSheet from './routes/EditTransferSheet.svelte';
   import {
     createEditTransferController,
@@ -380,6 +380,12 @@
         {
           missingFileRecovery: createMissingFileRecoveryService(graph),
           validateCachedSnapshot: (bytes, signal) => validator.validate(bytes, signal),
+          ...(validator.validateAndPrepare === undefined
+            ? {}
+            : {
+                validateAndPrepareCachedSnapshot: (bytes, signal) =>
+                  validator.validateAndPrepare!(bytes, signal),
+              }),
         },
       );
     },
@@ -483,6 +489,8 @@
 
     void (async () => {
       const startupStart = performance.now();
+      // Preload sql.js WASM in parallel with startup auth and metadata network I/O.
+      void appSqlJsLoader.load().catch(() => undefined);
       try {
         await measurePhase('auth', initializeAppAuthClient);
         if (!isMounted) return;

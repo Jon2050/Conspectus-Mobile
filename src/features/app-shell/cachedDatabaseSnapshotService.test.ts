@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 // Verifies downloaded OneDrive DB snapshots are validated before they can replace the cached offline snapshot.
 import 'fake-indexeddb/auto';
 
@@ -127,11 +128,13 @@ describe('cached database snapshot service', () => {
 
     expect(graphClient.getFileDownloadUrl).toHaveBeenCalledWith(DRIVE_ITEM_BINDING, undefined);
     expect(graphClient.downloadFile).toHaveBeenCalledWith(DOWNLOAD_URL, undefined, undefined);
+    const expectedSha256 = createHash('sha256').update(dbBytes).digest('hex');
     expect(snapshot).toEqual<CachedDatabaseSnapshot>({
       binding: DRIVE_ITEM_BINDING,
       metadata: {
         eTag: '"etag-1"',
         lastSyncAtIso: '2026-03-11T09:45:00.000Z',
+        sha256: expectedSha256,
       },
       dbBytes,
     });
@@ -262,5 +265,64 @@ describe('cached database snapshot service', () => {
       dbBytes,
     });
     expect(cacheStore.writeSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('disposes a prepared snapshot and skips adoption when cache persistence or abort fails', async () => {
+    const dbBytes = await createValidSqliteSnapshotBytes();
+    const dispose = vi.fn();
+    const prepared = { snapshotBytes: dbBytes, dispose };
+    const snapshotValidator: CachedDatabaseSnapshotValidator = {
+      validate: vi.fn(async () => {}),
+      validateAndPrepare: vi.fn(async () => prepared),
+    };
+    const graphClient: Pick<GraphClient, 'getFileDownloadUrl' | 'downloadFile'> = {
+      getFileDownloadUrl: vi.fn(async () => DOWNLOAD_URL),
+      downloadFile: vi.fn(async () => dbBytes),
+    };
+    const onPreparedSnapshot = vi.fn();
+
+    const failingCache: Pick<CacheStore, 'writeSnapshot'> = {
+      writeSnapshot: vi.fn(async () => {
+        throw new Error('IndexedDB write failed');
+      }),
+    };
+    const serviceA = createCachedDatabaseSnapshotService(graphClient, failingCache, {
+      snapshotValidator,
+    });
+    await expect(
+      serviceA.downloadAndCacheSnapshot(
+        DRIVE_ITEM_BINDING,
+        createMetadata({}, dbBytes),
+        undefined,
+        undefined,
+        {
+          onPreparedSnapshot,
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'SnapshotCacheError' });
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(onPreparedSnapshot).not.toHaveBeenCalled();
+
+    dispose.mockClear();
+    const abortController = new AbortController();
+    const abortingCache: Pick<CacheStore, 'writeSnapshot'> = {
+      writeSnapshot: vi.fn(async () => {
+        abortController.abort();
+      }),
+    };
+    const serviceB = createCachedDatabaseSnapshotService(graphClient, abortingCache, {
+      snapshotValidator,
+    });
+    await expect(
+      serviceB.downloadAndCacheSnapshot(
+        DRIVE_ITEM_BINDING,
+        createMetadata({}, dbBytes),
+        undefined,
+        abortController.signal,
+        { onPreparedSnapshot },
+      ),
+    ).rejects.toThrow();
+    expect(dispose).toHaveBeenCalled();
+    expect(onPreparedSnapshot).not.toHaveBeenCalled();
   });
 });

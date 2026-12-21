@@ -1,10 +1,22 @@
 // Validates the desktop schema at the import boundary; never migrates or repairs user data.
-import { DbRuntimeError } from './dbRuntimeErrors';
-import { createBrowserDbRuntime } from './browserDbRuntime';
-import type { BrowserDbRuntime } from './types';
+import type { Database, SqlJsStatic } from 'sql.js';
+
+import {
+  applyRequiredPragmas,
+  assertSqliteSnapshotBytes,
+  createBrowserDbRuntime,
+} from './browserDbRuntime';
+import { DbRuntimeError, toDbRuntimeError } from './dbRuntimeErrors';
+import { createPreparedSqliteSnapshot } from './preparedSqliteSnapshot';
+import { appSqlJsLoader, type SqlJsLoader } from './sqlJsLoader';
+import type { BrowserDbRuntime, PreparedSqliteSnapshot } from './types';
 
 export interface CachedDatabaseSnapshotValidator {
   validate(snapshotBytes: Uint8Array, signal?: AbortSignal): Promise<void>;
+  validateAndPrepare?(
+    snapshotBytes: Uint8Array,
+    signal?: AbortSignal,
+  ): Promise<PreparedSqliteSnapshot>;
 }
 
 const REQUIRED_COLUMNS = {
@@ -73,6 +85,68 @@ export const validateOpenedConspectusDatabase = (runtime: Pick<BrowserDbRuntime,
       ?.values[0]?.[0] !== 3
   )
     invalid('required transfer types are missing.');
+};
+
+export const prepareValidatedSqliteSnapshot = async (
+  bytes: Uint8Array,
+  sqlJsLoader: SqlJsLoader = appSqlJsLoader,
+  signal?: AbortSignal,
+): Promise<PreparedSqliteSnapshot> => {
+  signal?.throwIfAborted();
+  assertSqliteSnapshotBytes(bytes);
+
+  let sqlJsRuntime: SqlJsStatic;
+  try {
+    sqlJsRuntime = await sqlJsLoader.load();
+  } catch (error) {
+    throw toDbRuntimeError(
+      error,
+      'db_runtime_init_failed',
+      'Failed to initialize the local SQLite runtime.',
+    );
+  }
+  signal?.throwIfAborted();
+
+  let database: Database | null = null;
+  try {
+    database = new sqlJsRuntime.Database(bytes);
+    applyRequiredPragmas(database);
+    validateOpenedConspectusDatabase(database);
+    signal?.throwIfAborted();
+    const prepared = createPreparedSqliteSnapshot(bytes, database, sqlJsLoader);
+    database = null;
+    return prepared;
+  } catch (error) {
+    database?.close();
+    if (signal?.aborted) {
+      signal.throwIfAborted();
+    }
+    if (error instanceof DbRuntimeError && error.code === 'db_open_failed') {
+      throw error;
+    }
+    throw new DbRuntimeError(
+      'db_open_failed',
+      'The snapshot could not be validated as a usable Conspectus database.',
+      { cause: error },
+    );
+  }
+};
+
+export const createPreparedSqliteSnapshotValidator = (
+  sqlJsLoader: SqlJsLoader = appSqlJsLoader,
+): Required<CachedDatabaseSnapshotValidator> => {
+  const validateAndPrepare = async (
+    bytes: Uint8Array,
+    signal?: AbortSignal,
+  ): Promise<PreparedSqliteSnapshot> => prepareValidatedSqliteSnapshot(bytes, sqlJsLoader, signal);
+
+  return {
+    async validate(bytes, signal): Promise<void> {
+      const prepared = await validateAndPrepare(bytes, signal);
+      prepared.dispose();
+    },
+    validateAndPrepare,
+  };
 };
 
 export const createSqliteSnapshotValidator = (

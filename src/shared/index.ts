@@ -4,3 +4,4 @@ export { formatAmountDisplay, formatEpochDayToDate, type AmountSemantic } from '
 export * from './utils';
 export { withRequestDeadline } from './requestDeadline';
 export { measurePhase } from './measurePhase';
+export { computeSha256Hex, isValidSha256Hex } from './sha256';

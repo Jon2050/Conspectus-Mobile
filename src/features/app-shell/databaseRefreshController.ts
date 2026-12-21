@@ -8,7 +8,10 @@ import type {
   StartupFreshnessMode,
   StartupFreshnessService,
 } from './startupFreshnessService';
-import { syncDbRuntimeForStartupDecision } from './startupDbRuntimeSync';
+import {
+  createPreparedSnapshotSlot,
+  syncDbRuntimeForStartupDecision,
+} from './startupDbRuntimeSync';
 
 interface RefreshOptions {
   readonly session: DatabaseSession;
@@ -88,6 +91,7 @@ export const createDatabaseRefreshController = (options: RefreshOptions) => {
         : sameDatabaseIdentity(identity, session.identity()));
     const promise = (async () => {
       options.onStart();
+      const preparedSlot = createPreparedSnapshotSlot(abort.signal);
       try {
         const activeSnapshot = session.activeSnapshot();
         const decision = await options.freshness().resolve(
@@ -97,13 +101,23 @@ export const createDatabaseRefreshController = (options: RefreshOptions) => {
             if (current()) options.onProgress(loaded, total);
           },
           mode,
-          { signal: abort.signal, ...(activeSnapshot === undefined ? {} : { activeSnapshot }) },
+          {
+            signal: abort.signal,
+            ...(activeSnapshot === undefined ? {} : { activeSnapshot }),
+            onPreparedSnapshot: (prepared) => {
+              preparedSlot.set(prepared);
+            },
+          },
         );
         if (!current()) return;
         if (decision.kind !== 'ready' || !decision.reuseRuntime) options.onReplace();
         if (
-          (await syncDbRuntimeForStartupDecision(options.runtime(), decision, current)) ===
-          'superseded'
+          (await syncDbRuntimeForStartupDecision(
+            options.runtime(),
+            decision,
+            current,
+            preparedSlot.get(),
+          )) === 'superseded'
         )
           return;
         if (!current()) return;
@@ -122,6 +136,8 @@ export const createDatabaseRefreshController = (options: RefreshOptions) => {
         session.invalidate();
         options.runtime().close();
         options.onError(error);
+      } finally {
+        preparedSlot.dispose();
       }
     })().finally(() => {
       sessionSignal.removeEventListener('abort', abortFromSession);

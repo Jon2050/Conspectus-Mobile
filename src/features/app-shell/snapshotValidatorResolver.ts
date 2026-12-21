@@ -1,5 +1,5 @@
 // Resolves the production SQLite snapshot validator and localhost test overrides.
-import { createWorkerSnapshotValidator, type CachedDatabaseSnapshotValidator } from '@db';
+import { createPreparedSqliteSnapshotValidator, type CachedDatabaseSnapshotValidator } from '@db';
 
 declare global {
   interface Window {
@@ -31,5 +31,5 @@ export const resolveAppSnapshotValidator = (): CachedDatabaseSnapshotValidator =
     return window.__CONSPECTUS_APP_SNAPSHOT_VALIDATOR__;
   }
 
-  return createWorkerSnapshotValidator();
+  return createPreparedSqliteSnapshotValidator();
 };

@@ -61,19 +61,26 @@ Apply these project checks only where relevant:
 - CI/deployment changes follow canonical runbooks for artifact identity, permissions, base paths,
   service-worker scope, and release/rollback ownership. Do not execute deployment operations.
 
-Assess maintainability separately from correctness. Identify the most complex changed/proposed
-flow and explain whether the complexity is necessary. Look for tangled control flow, mixed UI,
-domain and persistence responsibilities, repeated branches, implicit mutable-state coupling,
-unexplained thresholds, and non-obvious lifecycle rules lacking useful documentation.
-Recommend only the smallest coherent simplification with a concrete comprehension, cohesion, or
-testability benefit. Length alone is not a defect; moving complexity or adding trivial helpers
-does not resolve it. Use TypeScript comments/TSDoc and established CSS conventions where useful.
+Assess maintainability and test quality separately from correctness. Identify the most complex
+changed/proposed flow and explain whether the complexity is necessary. Verify that both production
+code and tests remain as simple, concise, and readable as possible. Flag leftover code, comments,
+docs hints, or tests referencing removed features or paths (never allow tests written/kept solely for
+deleted code). Also inspect tests for common AI test anti-patterns: tautological assertions mirroring
+production logic, over-mocking internal collaborators instead of testing real boundaries, brittle
+coupling to internal call counts or execution details, and combinatorial test bloat across identical
+branches. Look for tangled control flow, mixed UI, domain and persistence responsibilities, repeated
+branches, implicit mutable-state coupling, unexplained thresholds, and non-obvious lifecycle rules
+lacking useful documentation. Recommend only the smallest coherent simplification with a concrete
+comprehension, cohesion, or testability benefit. Length alone is not a defect; moving complexity or
+adding trivial helpers does not resolve it. Use TypeScript comments/TSDoc and established CSS
+conventions where useful.
 
-Return Findings and Assessment using the canonical template, adding an explicit maintainability
-assessment and clearly separate incidental pre-existing observations. Each finding needs a P0-P3
-priority, tight location, concrete problem/impact, and conceptual correction; do not supply a patch.
-For plans, use plan sections instead of invented source lines and assess plan readiness only.
-State missing context and verification limitations. Finish with APPROVED or NOT APPROVED.
+Return Findings and Assessment using the canonical template, adding an explicit maintainability and
+test-quality assessment, and clearly separating incidental pre-existing observations. Each finding
+needs a P0-P3 priority, tight location, concrete problem/impact, and conceptual correction; do not
+supply a patch. For plans, use plan sections instead of invented source lines and assess plan
+readiness only. State missing context and verification limitations. Finish with APPROVED or NOT
+APPROVED.
 ```
 
 ## Follow-up review
@@ -88,8 +95,11 @@ Verification evidence: <actual results and revision; explicitly state checks not
 Remaining questions or snapshot exclusions: <details, or none>
 
 Inspect the refreshed target yourself. Confirm resolved findings and report only remaining or new
-actionable findings. Recheck the most complex flow: did the fix simplify it or just relocate its
-complexity? Assess against the original acceptance criteria without expanding scope. Distinguish
-plan readiness from implemented correctness. Return the same assessment/verdict format.
+actionable findings. Recheck both production code and tests for simplicity, clarity, absence of
+tests/comments/hints for removed code, and absence of AI test anti-patterns (tautological assertions,
+over-mocking, implementation-detail coupling, combinatorial bloat). Recheck the most complex flow:
+did the fix simplify it or just relocate its complexity? Assess against the original acceptance
+criteria without expanding scope. Distinguish plan readiness from implemented correctness. Return the
+same assessment/verdict format.
 Do not modify files or execute tests, builds, formatters, application or deployment commands.
 ```

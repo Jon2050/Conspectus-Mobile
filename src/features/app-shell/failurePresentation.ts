@@ -24,6 +24,8 @@ export const presentOperationFailure = (error: unknown): FailurePresentation => 
     case 'db_open_failed':
     case 'database_invalid':
       return { messageKey: 'sync.failure.database', action: 'select_file' };
+    case 'db_runtime_init_failed':
+      return { messageKey: 'sync.dbRuntimeError.initFailed', action: 'retry' };
     case 'offline_unsupported':
       return { messageKey: 'sync.failure.offline', action: 'retry' };
     case 'network_error':
