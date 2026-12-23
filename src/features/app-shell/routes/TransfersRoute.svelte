@@ -259,32 +259,7 @@
   data-testid="route-transfers"
   aria-busy={state.operation === 'loading'}
 >
-  <div class="transfers-route__heading">
-    <h2>{$_('transfers.title')}</h2>
-    <button
-      type="button"
-      class="app-button app-button--secondary transfers-route__sort-button"
-      data-testid="transfers-sort-button"
-      aria-label={$_('transfers.toggleSortOrder', { values: { order: sortOrderLabel } })}
-      title={$_('transfers.toggleSortOrder', { values: { order: sortOrderLabel } })}
-      on:click={toggleSortOrder}
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M8 20V4m-4 4 4-4 4 4" opacity={sortOrder === 'newest-first' ? 1 : 0.35} />
-        <path d="M16 4v16m-4-4 4 4 4-4" opacity={sortOrder === 'oldest-first' ? 1 : 0.35} />
-      </svg>
-    </button>
-  </div>
+  <h2 class="transfers-route__heading">{$_('transfers.title')}</h2>
   <div class="transfers-route__month-navigation" data-testid="transfers-month-navigation">
     <button
       type="button"
@@ -338,7 +313,6 @@
   {#if state.categoryGroups.length > 0}
     <details
       class="transfers-category-groups"
-      class:has-selection={selectedCategoryGroup !== null}
       bind:open={categoryGroupsOpen}
       data-testid="transfers-category-groups"
     >
@@ -411,25 +385,52 @@
     on:touchcancel={clearSwipeStart}
   >
     {#if state.operation !== 'empty'}
-      <p
-        class="transfers-route__status"
-        class:transfers-route__status--error={state.operation === 'error'}
-        data-testid="transfers-route-status"
-        aria-live="polite"
-        role={state.operation === 'error' ? 'alert' : undefined}
-      >
-        {#if state.operation === 'loading'}
-          {$_('transfers.loading')}
-        {:else if state.operation === 'error'}
-          {state.error?.messageKey
-            ? $_(state.error.messageKey)
-            : state.error?.cause
-              ? $_(presentOperationFailure(state.error.cause).messageKey)
-              : (state.error?.message ?? $_('transfers.errorDefault'))}
-        {:else if state.operation === 'ready'}
-          {$_('transfers.countFound', { values: { count: displayedTransfers.length } })}
+      <div class:transfers-route__list-header={state.operation === 'ready'}>
+        <p
+          class="transfers-route__status"
+          class:transfers-route__status--error={state.operation === 'error'}
+          data-testid="transfers-route-status"
+          aria-live="polite"
+          role={state.operation === 'error' ? 'alert' : undefined}
+        >
+          {#if state.operation === 'loading'}
+            {$_('transfers.loading')}
+          {:else if state.operation === 'error'}
+            {state.error?.messageKey
+              ? $_(state.error.messageKey)
+              : state.error?.cause
+                ? $_(presentOperationFailure(state.error.cause).messageKey)
+                : (state.error?.message ?? $_('transfers.errorDefault'))}
+          {:else if state.operation === 'ready'}
+            {$_('transfers.countFound', { values: { count: displayedTransfers.length } })}
+          {/if}
+        </p>
+        {#if state.operation === 'ready'}
+          <button
+            type="button"
+            class="app-button app-button--secondary transfers-route__sort-button"
+            data-testid="transfers-sort-button"
+            aria-label={$_('transfers.toggleSortOrder', { values: { order: sortOrderLabel } })}
+            title={$_('transfers.toggleSortOrder', { values: { order: sortOrderLabel } })}
+            on:click={toggleSortOrder}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 20V4m-4 4 4-4 4 4" opacity={sortOrder === 'newest-first' ? 1 : 0.35} />
+              <path d="M16 4v16m-4-4 4 4 4-4" opacity={sortOrder === 'oldest-first' ? 1 : 0.35} />
+            </svg>
+          </button>
         {/if}
-      </p>
+      </div>
     {/if}
 
     <div
@@ -576,17 +577,19 @@
   }
 
   .transfers-route__heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .transfers-route__heading h2 {
     margin: 0;
   }
 
+  .transfers-route__list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
   .transfers-route__sort-button {
+    flex: none;
     width: 2.5rem;
     min-width: 2.5rem;
     min-height: 2.5rem;
@@ -632,11 +635,6 @@
     border: 1px solid var(--border);
     background: var(--surface-strong);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-    transition: border-color 0.15s ease;
-  }
-
-  .transfers-category-groups.has-selection {
-    border-color: var(--selection-bg);
   }
 
   .transfers-category-groups__summary {
@@ -798,6 +796,12 @@
     margin: 0;
     color: var(--text-secondary);
     min-height: 1.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .transfers-route__list-header .transfers-route__status {
+    min-height: 0;
   }
 
   .transfers-route__status--error {

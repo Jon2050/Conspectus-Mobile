@@ -161,6 +161,10 @@ test('shows Accounts total net balance excluding hidden/primary accounts and upd
   await expect(page.getByTestId('transfers-category-group-2')).toContainText('-800,00\u00A0€');
   await expect(page.getByTestId('transfers-category-group-3')).toContainText('0,00\u00A0€');
 
+  const summaryBorderColor = await page
+    .getByTestId('transfers-monthly-summary')
+    .evaluate((element) => getComputedStyle(element).borderTopColor);
+
   await page.getByTestId('transfers-category-group-1').click();
   await expect(page.getByTestId('transfers-category-group-1')).toHaveAttribute(
     'aria-pressed',
@@ -169,6 +173,18 @@ test('shows Accounts total net balance excluding hidden/primary accounts and upd
   await expect(page.getByTestId('transfers-category-groups-active-badge')).toHaveText(
     'Filter aktiv',
   );
+  expect(await groupPanel.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(
+    summaryBorderColor,
+  );
+
+  const statusBox = await page.getByTestId('transfers-route-status').boundingBox();
+  const sortBox = await page.getByTestId('transfers-sort-button').boundingBox();
+  expect(statusBox).not.toBeNull();
+  expect(sortBox).not.toBeNull();
+  expect(sortBox!.x).toBeGreaterThanOrEqual(statusBox!.x + statusBox!.width);
+  expect(
+    Math.abs(sortBox!.y + sortBox!.height / 2 - (statusBox!.y + statusBox!.height / 2)),
+  ).toBeLessThan(4);
   await expect(page.locator('[data-transfer-id]')).toHaveCount(1);
   await expect(page.getByTestId('transfer-card-2')).toBeVisible();
   await expect(page.getByTestId('transfer-card-3')).toHaveCount(0);
