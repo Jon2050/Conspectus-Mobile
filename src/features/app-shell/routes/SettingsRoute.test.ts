@@ -72,4 +72,12 @@ describe('SettingsRoute styling', () => {
     expect(openRouterSectionSource).toContain('data-testid="openrouter-privacy-disclosure"');
     expect(openRouterSectionSource).toContain("aria-busy={state.catalogStatus === 'loading'}");
   });
+
+  it('renders startup tab selector and monthly summary visibility checkboxes', () => {
+    expect(settingsRouteSource).toContain('testId="settings-display-section"');
+    expect(settingsRouteSource).toContain('data-testid="settings-startup-tab"');
+    expect(settingsRouteSource).toContain('data-testid="settings-summary-income-checkbox"');
+    expect(settingsRouteSource).toContain('data-testid="settings-summary-expenses-checkbox"');
+    expect(settingsRouteSource).toContain('data-testid="settings-summary-balance-checkbox"');
+  });
 });

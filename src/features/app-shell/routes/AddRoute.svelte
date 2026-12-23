@@ -66,6 +66,7 @@
     type AddTransferSaveController,
     type AddTransferSaveState,
   } from './addTransferSaveController';
+  import { appLastUsedAccountsStore, type LastUsedAccountsStore } from '../lastUsedAccountsStore';
 
   export let controller: AddTransferOptionsController = createAddTransferOptionsController(
     appAccountQueryService,
@@ -91,6 +92,8 @@
     readonly isVerifiedCurrent: boolean;
     readonly contextKey: string | null;
   } = () => ({ isAuthenticated: false, isVerifiedCurrent: false, contextKey: null });
+  export let lastUsedAccountsStore: LastUsedAccountsStore = appLastUsedAccountsStore;
+  export let lastUsedContextKey: string | null | undefined = undefined;
 
   let isOpen = true;
   let componentHasMounted = false;
@@ -170,6 +173,36 @@
           },
         ];
   $: receiptSourceAccountOptions = listReceiptSourceAccountOptions(optionsState);
+  $: effectiveLastUsedContextKey =
+    lastUsedContextKey === undefined
+      ? resolveReceiptCommitIdentity().contextKey
+      : lastUsedContextKey;
+  $: lastUsedEntry =
+    effectiveLastUsedContextKey === null
+      ? { manualFromAccountId: null, manualToAccountId: null, receiptSourceAccountId: null }
+      : ($lastUsedAccountsStore[effectiveLastUsedContextKey] ?? {
+          manualFromAccountId: null,
+          manualToAccountId: null,
+          receiptSourceAccountId: null,
+        });
+  $: lastUsedManualFromAccount =
+    optionsState.operation === 'ready' && lastUsedEntry.manualFromAccountId !== null
+      ? (optionsState.fromAccountOptions.find(
+          (account) => account.accountId === lastUsedEntry.manualFromAccountId,
+        ) ?? null)
+      : null;
+  $: lastUsedManualToAccount =
+    optionsState.operation === 'ready' && lastUsedEntry.manualToAccountId !== null
+      ? (optionsState.toAccountOptions.find(
+          (account) => account.accountId === lastUsedEntry.manualToAccountId,
+        ) ?? null)
+      : null;
+  $: lastUsedReceiptSourceAccount =
+    optionsState.operation === 'ready' && lastUsedEntry.receiptSourceAccountId !== null
+      ? (receiptSourceAccountOptions.find(
+          (account) => account.accountId === lastUsedEntry.receiptSourceAccountId,
+        ) ?? null)
+      : null;
   const translateReceiptPreparationError = (
     error: ReceiptTransferPreparationError | null,
   ): string | null => {
@@ -324,6 +357,11 @@
     const value = (event.currentTarget as HTMLSelectElement).value;
     const sourceAccountId = value.length === 0 ? null : Number(value);
     receiptPreparationController.selectSourceAccount(sourceAccountId, optionsState);
+  };
+
+  const handleSelectLastUsedReceiptSourceAccount = (accountId: number): void => {
+    receiptPreparationController.selectSourceAccount(accountId, optionsState);
+    clearValidation();
   };
 
   const handleReceiptDraftChange = (draft: ReceiptReviewDraft): void => {
@@ -678,6 +716,8 @@
           reviewIsDisabled={submitIsDisabled || receiptCaptureIsBusy}
           sourceIsDisabled={sourceAccountIsDisabled || receiptCommitIsBusy || isOffline}
           {handleReceiptDraftChange}
+          lastUsedSourceAccount={lastUsedReceiptSourceAccount}
+          onSelectLastUsedSourceAccount={handleSelectLastUsedReceiptSourceAccount}
         />
 
         {#if !receiptWorkflowIsActive}
@@ -687,6 +727,8 @@
             {controlsAreDisabled}
             {sourceAccountIsDisabled}
             {clearValidation}
+            lastUsedFromAccount={lastUsedManualFromAccount}
+            lastUsedToAccount={lastUsedManualToAccount}
           />
 
           <div class="add-transfer-form__actions">

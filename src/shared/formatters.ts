@@ -3,6 +3,18 @@ import { MILLIS_PER_DAY } from './utils';
 
 export type AmountSemantic = 'positive' | 'negative' | 'neutral';
 
+export const deriveAmountSemantic = (amountCents: number): AmountSemantic => {
+  if (amountCents > 0) {
+    return 'positive';
+  }
+
+  if (amountCents < 0) {
+    return 'negative';
+  }
+
+  return 'neutral';
+};
+
 export const formatAmountDisplay = (
   amountCents: number,
   semantic: AmountSemantic,

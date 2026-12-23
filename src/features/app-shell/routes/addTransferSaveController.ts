@@ -16,7 +16,8 @@ import {
   type DatabaseConflictRecoveryService,
   type DatabaseConflictRecoveryProgress,
 } from '../databaseConflictRecoveryService';
-import { appDatabaseSession } from '../databaseSession';
+import { appDatabaseSession, toDatabaseContextKey } from '../databaseSession';
+import { appLastUsedAccountsStore, type LastUsedAccountsStore } from '../lastUsedAccountsStore';
 import {
   isoDateToEpochDay,
   NO_CATEGORY_SELECTED,
@@ -133,11 +134,10 @@ export const createAddTransferSaveController = (
       isAuthenticated: identity !== null,
       isVerifiedCurrent: appDatabaseSession.isWritable(),
       contextKey:
-        identity === null
-          ? null
-          : JSON.stringify([identity.accountId, identity.binding.driveId, identity.binding.itemId]),
+        identity === null ? null : toDatabaseContextKey(identity.accountId, identity.binding),
     };
   },
+  lastUsedAccountsStore: Pick<LastUsedAccountsStore, 'recordForContext'> = appLastUsedAccountsStore,
 ): AddTransferSaveController => {
   let translator: AddTransferTranslator = (key) => key;
   let optionsState: AddTransferOptionsState = {
@@ -166,6 +166,15 @@ export const createAddTransferSaveController = (
         )
         ? { code: 'invalid_transfer', detail: null }
         : null;
+    },
+    ({ contextKey, commands }) => {
+      const command = commands[0];
+      if (command !== undefined) {
+        lastUsedAccountsStore.recordForContext(contextKey, {
+          manualFromAccountId: command.fromAccountId,
+          manualToAccountId: command.toAccountId,
+        });
+      }
     },
   );
   const context = (isOffline: boolean): TransferCommitContext => ({

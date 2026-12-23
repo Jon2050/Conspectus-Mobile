@@ -31,6 +31,8 @@
   },
   "accounts": {
     "title": "Konten",
+    "totalBalance": "Gesamtvermögen",
+    "totalOverflow": "Die Gesamtsumme überschreitet den unterstützten Wertebereich.",
     "loading": "Konten werden geladen...",
     "errorDefault": "Fehler beim Laden der Konten.",
     "emptyState": "Es wurden noch keine passenden Konten gefunden. Bitte verknüpfe unter 'Einstellungen' eine Datenbank."
@@ -47,11 +49,23 @@
     "swipeArea": "Wischbereich für Transfermonate",
     "loading": "Transfers werden geladen...",
     "errorDefault": "Fehler beim Laden der Transfers.",
+    "summaryOverflow": "Die Monatsübersicht überschreitet den unterstützten Wertebereich.",
     "emptyStatus": "Für diesen Monat sind keine Transfers vorhanden.",
     "countFound": "{count} Transfers gefunden.",
     "emptyBox": "Es gibt keine Transfers für diesen Monat.",
     "primaryIncome": "EINNAHMEN",
-    "primarySpendings": "AUSGABEN"
+    "primarySpendings": "AUSGABEN",
+    "summary": {
+      "income": "Einnahmen",
+      "expenses": "Ausgaben",
+      "balance": "Bilanz"
+    },
+    "categoryGroups": {
+      "heading": "Kategoriengruppen",
+      "filterActive": "Filter aktiv",
+      "emptyForGroup": "Keine Transfers für die Gruppe „{name}“ in diesem Monat.",
+      "clearFilter": "Filter aufheben"
+    }
   },
   "addTransfer": {
     "title": "Neuer Transfer",
@@ -66,6 +80,7 @@
     "fromAccountPlaceholder": "Quellkonto wählen",
     "toAccount": "Auf Konto",
     "toAccountPlaceholder": "Zielkonto wählen",
+    "lastUsedLabel": "Zuletzt:",
     "categories": "Kategorien",
     "categoryPlaceholder": "Keine Kategorie",
     "buyplace": "Einkaufsort",
@@ -232,7 +247,17 @@
   "settings": {
     "sections": {
       "database": "Datenbank",
-      "receiptScanning": "Bon Scanning"
+      "receiptScanning": "Bon Scanning",
+      "display": "Ansicht & Start"
+    },
+    "display": {
+      "startupTabLabel": "Startseite",
+      "startupTabHelp": "Angezeigte Seite beim Öffnen der App.",
+      "transfersSummaryHeading": "Monatsübersicht auf Transfers",
+      "showIncome": "Einnahmen anzeigen",
+      "showExpenses": "Ausgaben anzeigen",
+      "showBalance": "Bilanz anzeigen",
+      "transfersSummaryHelp": "Die Werte beziehen sich immer auf den gesamten ausgewählten Monat."
     },
     "title": "Einstellungen",
     "description": "Verwalte OneDrive-Zugriff, lokale Daten und kontobezogene Beleg-KI-Einstellungen.",

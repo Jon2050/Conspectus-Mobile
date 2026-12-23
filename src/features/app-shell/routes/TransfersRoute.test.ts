@@ -9,10 +9,25 @@ describe('TransfersRoute', () => {
   const createMockController = (
     operation: 'loading' | 'ready' | 'empty' | 'error' = 'ready',
     transfers: readonly unknown[] = [],
+    overrides: {
+      summary?: unknown;
+      categoryGroups?: readonly unknown[];
+    } = {},
   ) => ({
     getState: vi.fn(() => ({
       operation,
       transfers,
+      summary:
+        overrides.summary !== undefined
+          ? overrides.summary
+          : operation === 'ready'
+            ? {
+                income: { amountCents: 10000, amountSemantic: 'positive' },
+                expenses: { amountCents: -4500, amountSemantic: 'negative' },
+                balance: { amountCents: 5500, amountSemantic: 'positive' },
+              }
+            : null,
+      categoryGroups: overrides.categoryGroups ?? [],
       error: null,
     })),
     subscribe: vi.fn(() => () => {}),
@@ -106,6 +121,7 @@ describe('TransfersRoute', () => {
         fromAccountName: fromName,
         toAccountName: toName,
         categoryNames: [],
+        categoryIds: [],
         buyplace: 'Local Market',
       };
 
@@ -122,4 +138,109 @@ describe('TransfersRoute', () => {
       expect(body).not.toContain('Ort:');
     },
   );
+
+  it('renders only enabled summary metrics and omits the summary strip when all are disabled', () => {
+    const controller = createMockController('ready');
+
+    const defaultView = render(TransfersRoute, {
+      props: { controller: controller as unknown as TransfersRouteController },
+    }).body;
+    expect(defaultView).toContain('data-testid="transfers-monthly-summary"');
+    expect(defaultView).not.toContain('data-testid="transfers-summary-income"');
+    expect(defaultView).toContain('data-testid="transfers-summary-expenses"');
+    expect(defaultView).toContain('-45,00\u00a0€');
+    expect(defaultView).not.toContain('data-testid="transfers-summary-balance"');
+
+    const allEnabled = render(TransfersRoute, {
+      props: {
+        controller: controller as unknown as TransfersRouteController,
+        summaryPreferences: { showIncome: true, showExpenses: true, showBalance: true },
+      },
+    }).body;
+    expect(allEnabled).toContain('data-testid="transfers-summary-income"');
+    expect(allEnabled).toContain('+100,00\u00a0€');
+    expect(allEnabled).toContain('data-testid="transfers-summary-expenses"');
+    expect(allEnabled).toContain('data-testid="transfers-summary-balance"');
+    expect(allEnabled).toContain('+55,00\u00a0€');
+
+    const allDisabled = render(TransfersRoute, {
+      props: {
+        controller: controller as unknown as TransfersRouteController,
+        summaryPreferences: { showIncome: false, showExpenses: false, showBalance: false },
+      },
+    }).body;
+    expect(allDisabled).not.toContain('data-testid="transfers-monthly-summary"');
+  });
+
+  it('renders collapsible category groups when configured in the database', () => {
+    const controller = createMockController('ready', [], {
+      categoryGroups: [
+        {
+          categoryGroupId: 1,
+          name: 'Alltag',
+          categoryIds: [10],
+          amountCents: -2500,
+          amountSemantic: 'negative',
+        },
+        {
+          categoryGroupId: 2,
+          name: 'Urlaub',
+          categoryIds: [20],
+          amountCents: 0,
+          amountSemantic: 'neutral',
+        },
+      ],
+    });
+
+    const { body } = render(TransfersRoute, {
+      props: { controller: controller as unknown as TransfersRouteController },
+    });
+
+    expect(body).toContain('data-testid="transfers-category-groups"');
+    expect(body).toContain('Kategoriengruppen');
+    expect(body).toContain('data-testid="transfers-category-group-1"');
+    expect(body).toContain('Alltag');
+    expect(body).toContain('-25,00\u00a0€');
+    expect(body).toContain('data-testid="transfers-category-group-2"');
+    expect(body).toContain('Urlaub');
+    expect(body).toContain('0,00\u00a0€');
+  });
+
+  it('renders semantic direction badges on transfer cards with inflow/outflow arrows', () => {
+    const controller = createMockController('ready', [
+      {
+        transferId: 1,
+        bookingDateEpochDay: 20000,
+        name: 'Gehalt',
+        amountCents: 200000,
+        amountSemantic: 'positive',
+        fromAccountName: 'EINNAHMEN',
+        toAccountName: 'Giro',
+        categoryNames: [],
+        categoryIds: [],
+        buyplace: null,
+      },
+      {
+        transferId: 2,
+        bookingDateEpochDay: 20000,
+        name: 'Miete',
+        amountCents: 80000,
+        amountSemantic: 'negative',
+        fromAccountName: 'Giro',
+        toAccountName: 'AUSGABEN',
+        categoryNames: [],
+        categoryIds: [],
+        buyplace: null,
+      },
+    ]);
+
+    const { body } = render(TransfersRoute, {
+      props: { controller: controller as unknown as TransfersRouteController },
+    });
+
+    expect(body).toContain('semantic-badge--positive');
+    expect(body).toContain('M11.5 4.5L4.5 11.5');
+    expect(body).toContain('semantic-badge--negative');
+    expect(body).toContain('M4.5 11.5L11.5 4.5');
+  });
 });

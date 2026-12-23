@@ -37,6 +37,19 @@
   import { formatSettingsTimestampUtc } from './settingsInformation';
   import SettingsOpenRouterSection from './SettingsOpenRouterSection.svelte';
   import { createSettingsOpenRouterController } from './settingsOpenRouterController';
+  import { appLastUsedAccountsStore } from '../lastUsedAccountsStore';
+  import {
+    isStartupTabRouteKey,
+    readStartupTabPreference,
+    saveStartupTabPreference,
+    STARTUP_TAB_ROUTES,
+    type StartupTabRouteKey,
+  } from '../startupTabPreference';
+  import {
+    readTransfersSummaryPreferences,
+    saveTransfersSummaryPreferences,
+    type TransfersSummaryPreferences,
+  } from './transfersSummaryPreferences';
 
   export let authClient: AuthClient = resolveSettingsAuthClient();
   export let cacheStore: SettingsCacheStore = resolveSettingsCacheStore();
@@ -77,6 +90,28 @@
   let forceRefreshIsPending = false;
   let forceRefreshStatusIsVisible = false;
   let syncSnapshot = get(syncStateStore);
+  let startupTab: StartupTabRouteKey = readStartupTabPreference();
+  let summaryPreferences: TransfersSummaryPreferences = readTransfersSummaryPreferences();
+
+  const handleStartupTabChange = (event: Event): void => {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!isStartupTabRouteKey(value)) {
+      return;
+    }
+    startupTab = value;
+    saveStartupTabPreference(value);
+  };
+
+  const updateSummaryPreference = (
+    key: keyof TransfersSummaryPreferences,
+    checked: boolean,
+  ): void => {
+    summaryPreferences = {
+      ...summaryPreferences,
+      [key]: checked,
+    };
+    saveTransfersSummaryPreferences(summaryPreferences);
+  };
 
   const buildStatusMessage = (nextState: SettingsAuthState): string => {
     if (nextState.operation !== 'idle') {
@@ -139,6 +174,7 @@
       appSelectedDriveItemBindingStore.clear();
       fileBindingController.reset();
       openRouterController.clearAfterLocalReset();
+      appLastUsedAccountsStore.clearAll();
     },
   });
   const unsubscribe = authController.subscribe((nextState) => {
@@ -533,6 +569,64 @@
       <SettingsOpenRouterSection controller={openRouterController} />
     </SettingsSection>
   {/if}
+
+  <SettingsSection title={$_('settings.sections.display')} testId="settings-display-section">
+    <div class="settings-screen__field">
+      <label class="settings-screen__field-label" for="settings-startup-tab">
+        {$_('settings.display.startupTabLabel')}
+      </label>
+      <select
+        id="settings-startup-tab"
+        class="app-input"
+        data-testid="settings-startup-tab"
+        value={startupTab}
+        on:change={handleStartupTabChange}
+      >
+        {#each STARTUP_TAB_ROUTES as routeKey (routeKey)}
+          <option value={routeKey}>{$_(`nav.${routeKey}`)}</option>
+        {/each}
+      </select>
+      <p class="settings-screen__help">{$_('settings.display.startupTabHelp')}</p>
+    </div>
+
+    <fieldset
+      class="settings-screen__checkbox-group"
+      data-testid="settings-transfers-summary-group"
+    >
+      <legend class="settings-screen__field-label">
+        {$_('settings.display.transfersSummaryHeading')}
+      </legend>
+      <label class="settings-screen__checkbox-row">
+        <input
+          type="checkbox"
+          data-testid="settings-summary-income-checkbox"
+          checked={summaryPreferences.showIncome}
+          on:change={(event) => updateSummaryPreference('showIncome', event.currentTarget.checked)}
+        />
+        <span>{$_('settings.display.showIncome')}</span>
+      </label>
+      <label class="settings-screen__checkbox-row">
+        <input
+          type="checkbox"
+          data-testid="settings-summary-expenses-checkbox"
+          checked={summaryPreferences.showExpenses}
+          on:change={(event) =>
+            updateSummaryPreference('showExpenses', event.currentTarget.checked)}
+        />
+        <span>{$_('settings.display.showExpenses')}</span>
+      </label>
+      <label class="settings-screen__checkbox-row">
+        <input
+          type="checkbox"
+          data-testid="settings-summary-balance-checkbox"
+          checked={summaryPreferences.showBalance}
+          on:change={(event) => updateSummaryPreference('showBalance', event.currentTarget.checked)}
+        />
+        <span>{$_('settings.display.showBalance')}</span>
+      </label>
+      <p class="settings-screen__help">{$_('settings.display.transfersSummaryHelp')}</p>
+    </fieldset>
+  </SettingsSection>
 
   <SettingsBuildInformation {buildInfo} />
 </section>

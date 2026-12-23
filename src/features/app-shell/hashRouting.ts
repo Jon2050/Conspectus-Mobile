@@ -1,5 +1,6 @@
 // Centralizes hash-route metadata and browser hash->route resolution for app-shell navigation.
 import { readable, type Readable } from 'svelte/store';
+import { readStartupTabPreference } from './startupTabPreference';
 
 const ROUTE_KEYS = ['accounts', 'transfers', 'add', 'settings'] as const;
 const ROUTE_KEY_SET = new Set<string>(ROUTE_KEYS);
@@ -57,7 +58,10 @@ const getRouteCandidate = (hash: string): string | undefined => {
   return normalizedPath.split(/[/?#]/)[0]?.toLowerCase();
 };
 
-export const resolveRouteFromHash = (hash: unknown): AppRouteKey => {
+export const resolveRouteFromHash = (
+  hash: unknown,
+  fallbackRoute: AppRouteKey = readStartupTabPreference(),
+): AppRouteKey => {
   const trimmedHash = normalizeHash(hash);
   const normalizedHash = trimmedHash.startsWith('#') ? trimmedHash.slice(1) : trimmedHash;
   const routeCandidate = getRouteCandidate(normalizedHash);
@@ -66,7 +70,7 @@ export const resolveRouteFromHash = (hash: unknown): AppRouteKey => {
     return routeCandidate as AppRouteKey;
   }
 
-  return DEFAULT_ROUTE;
+  return fallbackRoute;
 };
 
 type HashRoutingWindowTarget = {
@@ -80,19 +84,24 @@ const hasBrowserTarget = (
 ): target is HashRoutingWindowTarget =>
   Boolean(target && target.location && typeof target.location.hash === 'string');
 
-const readRouteFromTarget = (target: HashRoutingWindowTarget | undefined): AppRouteKey =>
-  resolveRouteFromHash(target?.location.hash);
+const readRouteFromTarget = (
+  target: HashRoutingWindowTarget | undefined,
+  resolveDefaultRoute: () => AppRouteKey,
+): AppRouteKey => resolveRouteFromHash(target?.location.hash, resolveDefaultRoute());
 
-export const createHashRouteStore = (target?: HashRoutingWindowTarget): Readable<AppRouteKey> => {
+export const createHashRouteStore = (
+  target?: HashRoutingWindowTarget,
+  resolveDefaultRoute: () => AppRouteKey = readStartupTabPreference,
+): Readable<AppRouteKey> => {
   const resolvedTarget = target ?? (typeof window !== 'undefined' ? window : undefined);
 
   if (!hasBrowserTarget(resolvedTarget)) {
-    return readable(DEFAULT_ROUTE);
+    return readable(resolveDefaultRoute());
   }
 
-  return readable(readRouteFromTarget(resolvedTarget), (set) => {
+  return readable(readRouteFromTarget(resolvedTarget, resolveDefaultRoute), (set) => {
     const handleHashChange = (): void => {
-      set(readRouteFromTarget(resolvedTarget));
+      set(readRouteFromTarget(resolvedTarget, resolveDefaultRoute));
     };
 
     resolvedTarget.addEventListener('hashchange', handleHashChange);

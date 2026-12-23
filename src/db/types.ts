@@ -40,6 +40,12 @@ export interface CategoryRecord {
   readonly name: string;
 }
 
+export interface CategoryGroupRecord {
+  readonly categoryGroupId: number;
+  readonly name: string;
+  readonly categoryIds: readonly number[];
+}
+
 export interface TransferRecord {
   readonly transferId: number;
   readonly bookingDateEpochDay: number;

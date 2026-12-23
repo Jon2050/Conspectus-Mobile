@@ -66,6 +66,7 @@ describe('transfer sort preference', () => {
       fromAccountName: 'Checking',
       toAccountName: 'Wallet',
       categoryNames: [],
+      categoryIds: [],
       buyplace: null,
       fromAccountTypeId: 3,
       toAccountTypeId: 3,

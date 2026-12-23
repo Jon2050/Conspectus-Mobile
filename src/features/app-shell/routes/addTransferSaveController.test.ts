@@ -218,4 +218,38 @@ describe('manual transfer producer', () => {
     await invalid.retry(t);
     expect(service.createTransferBatchAndExport).not.toHaveBeenCalled();
   });
+
+  it('records last-used manual accounts only after confirmed save including upload retries', async () => {
+    const service = createSaveService();
+    const recordForContext = vi.fn();
+    vi.mocked(service.createTransferBatchAndExport).mockRejectedValueOnce(
+      new TransferBatchUploadPendingError(
+        {
+          batchResult: {
+            transferIds: [42],
+            createdCount: 1,
+            persistedAtIso: '2026-10-20T00:00:00Z',
+          },
+          dbBytes: Uint8Array.of(1, 2, 3),
+        },
+        new DatabaseUploadError('upload_failed', 'Temporary failure', undefined, 'v1'),
+      ),
+    );
+    const controller = createAddTransferSaveController(
+      service,
+      { show: vi.fn() },
+      createConflictRecoveryService(),
+      identity,
+      { recordForContext },
+    );
+
+    await controller.submit(createValidFields(), READY_OPTIONS, t);
+    expect(recordForContext).not.toHaveBeenCalled();
+
+    await controller.retry(t);
+    expect(recordForContext).toHaveBeenCalledExactlyOnceWith('account|drive|item', {
+      manualFromAccountId: 3,
+      manualToAccountId: 4,
+    });
+  });
 });

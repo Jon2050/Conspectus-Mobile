@@ -21,6 +21,7 @@ describe('AccountsRoute', () => {
         controller: createMockController({
           operation: 'loading',
           accounts: [],
+          totalBalance: null,
           error: null,
         }),
       },
@@ -31,6 +32,7 @@ describe('AccountsRoute', () => {
     expect(body).toContain('data-testid="accounts-route-status"');
     expect(body).toContain('Konten werden geladen...');
     expect(body).toContain('data-testid="accounts-route-loading"');
+    expect(body).not.toContain('data-testid="accounts-total-balance"');
   });
 
   it('renders an empty state when no accounts are returned', () => {
@@ -39,6 +41,7 @@ describe('AccountsRoute', () => {
         controller: createMockController({
           operation: 'empty',
           accounts: [],
+          totalBalance: null,
           error: null,
         }),
       },
@@ -46,6 +49,7 @@ describe('AccountsRoute', () => {
 
     expect(body).toContain('data-testid="accounts-route-empty"');
     expect(body).toContain('Es wurden noch keine passenden Konten gefunden');
+    expect(body).not.toContain('data-testid="accounts-total-balance"');
   });
 
   it('renders an error state with alert semantics', () => {
@@ -54,6 +58,7 @@ describe('AccountsRoute', () => {
         controller: createMockController({
           operation: 'error',
           accounts: [],
+          totalBalance: null,
           error: {
             message: 'Mock account query failure.',
             cause: new Error('Mock account query failure.'),
@@ -64,9 +69,31 @@ describe('AccountsRoute', () => {
 
     expect(body).toContain('role="alert"');
     expect(body).toContain('Der Vorgang konnte nicht abgeschlossen werden. Versuche es erneut.');
+    expect(body).not.toContain('data-testid="accounts-total-balance"');
   });
 
-  it('renders ready account cards with semantic amount hooks', () => {
+  it('renders a localized overflow message when total balance exceeds safe integers', () => {
+    const { body } = render(AccountsRoute, {
+      props: {
+        controller: createMockController({
+          operation: 'error',
+          accounts: [],
+          totalBalance: null,
+          error: {
+            message: 'Account balance total exceeds supported range.',
+            messageKey: 'accounts.totalOverflow',
+            cause: new RangeError('Overflow'),
+          },
+        }),
+      },
+    });
+
+    expect(body).toContain('role="alert"');
+    expect(body).toContain('Die Gesamtsumme überschreitet den unterstützten Wertebereich.');
+    expect(body).not.toContain('data-testid="accounts-total-balance"');
+  });
+
+  it('renders ready account cards with the total balance card above them', () => {
     const { body } = render(AccountsRoute, {
       props: {
         controller: createMockController({
@@ -91,11 +118,21 @@ describe('AccountsRoute', () => {
               amountSemantic: 'neutral',
             },
           ],
+          totalBalance: {
+            amountCents: -8500,
+            amountSemantic: 'negative',
+          },
           error: null,
         }),
       },
     });
 
+    expect(body).toContain('data-testid="accounts-total-balance"');
+    expect(body).toContain('Gesamtvermögen');
+    expect(body).toContain('-85,00\u00A0€');
+    expect(body.indexOf('data-testid="accounts-total-balance"')).toBeLessThan(
+      body.indexOf('data-testid="accounts-route-cards"'),
+    );
     expect(body).toContain('data-testid="accounts-route-cards"');
     expect(body).toContain('data-testid="account-card-12"');
     expect(body).toContain('data-testid="account-amount-positive-12"');

@@ -31,6 +31,8 @@
   },
   "accounts": {
     "title": "Accounts",
+    "totalBalance": "Total balance",
+    "totalOverflow": "The total balance exceeds the supported range.",
     "loading": "Loading accounts from the local database...",
     "errorDefault": "Failed to load accounts.",
     "emptyState": "No accounts match the visible non-primary filter yet. If you have not selected a DB file, open Settings and bind your OneDrive database."
@@ -47,11 +49,23 @@
     "swipeArea": "Transfer month swipe area",
     "loading": "Loading transfers...",
     "errorDefault": "Failed to load transfers.",
+    "summaryOverflow": "The monthly summary exceeds the supported range.",
     "emptyStatus": "No transfers found for this month.",
     "countFound": "{count} transfers found.",
     "emptyBox": "There are no transfers recorded for this month.",
     "primaryIncome": "INCOME",
-    "primarySpendings": "SPENDINGS"
+    "primarySpendings": "SPENDINGS",
+    "summary": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "balance": "Balance"
+    },
+    "categoryGroups": {
+      "heading": "Category groups",
+      "filterActive": "Filter active",
+      "emptyForGroup": "No transfers in group “{name}” for this month.",
+      "clearFilter": "Clear filter"
+    }
   },
   "addTransfer": {
     "title": "New Transfer",
@@ -66,6 +80,7 @@
     "fromAccountPlaceholder": "Select source account",
     "toAccount": "To account",
     "toAccountPlaceholder": "Select destination account",
+    "lastUsedLabel": "Last used:",
     "categories": "Categories",
     "categoryPlaceholder": "No category",
     "buyplace": "Buyplace",
@@ -232,7 +247,17 @@
   "settings": {
     "sections": {
       "database": "Database",
-      "receiptScanning": "Receipt scanning"
+      "receiptScanning": "Receipt scanning",
+      "display": "Display & startup"
+    },
+    "display": {
+      "startupTabLabel": "Startup tab",
+      "startupTabHelp": "Page shown when opening the app.",
+      "transfersSummaryHeading": "Monthly summary on Transfers",
+      "showIncome": "Show income",
+      "showExpenses": "Show expenses",
+      "showBalance": "Show balance",
+      "transfersSummaryHelp": "Values always reflect the full selected month."
     },
     "title": "Settings",
     "description": "Manage OneDrive access, local data, and account-scoped receipt AI settings.",

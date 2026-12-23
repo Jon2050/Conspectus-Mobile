@@ -11,6 +11,11 @@ export interface DatabaseIdentity {
   readonly binding: DriveItemBinding;
 }
 
+export const toDatabaseContextKey = (
+  accountId: string,
+  binding: Pick<DriveItemBinding, 'driveId' | 'itemId'>,
+): string => JSON.stringify([accountId, binding.driveId, binding.itemId]);
+
 export interface DatabaseWriteContext extends DatabaseIdentity {
   readonly baseETag: string;
   readonly generation: number;

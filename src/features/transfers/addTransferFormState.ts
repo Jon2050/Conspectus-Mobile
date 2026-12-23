@@ -1,5 +1,6 @@
 // Defines the Add Transfer form field model, option shapes, and initial-state factory.
 // M6-01 scope: UI form shell only. Validation (M6-03) and submission (M6-05) are separate.
+import { PRIMARY_INCOME_ACCOUNT_TYPE_ID, PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID } from '@db';
 import { MILLIS_PER_DAY } from '@shared';
 
 /** A selectable account option for the from/to dropdowns. */
@@ -8,6 +9,19 @@ export interface AddTransferAccountOption {
   readonly name: string;
   readonly accountTypeId: number | null;
 }
+
+export const formatLocalizedAccountName = (
+  account: Pick<AddTransferAccountOption, 'name' | 'accountTypeId'>,
+  t: (key: string) => string,
+): string => {
+  if (account.accountTypeId === PRIMARY_INCOME_ACCOUNT_TYPE_ID) {
+    return t('transfers.primaryIncome');
+  }
+  if (account.accountTypeId === PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID) {
+    return t('transfers.primarySpendings');
+  }
+  return account.name;
+};
 
 /** A selectable category option for the category dropdowns. */
 export interface AddTransferCategoryOption {

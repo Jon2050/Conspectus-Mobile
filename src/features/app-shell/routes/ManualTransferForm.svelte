@@ -2,12 +2,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { PRIMARY_INCOME_ACCOUNT_TYPE_ID, PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID } from '@db';
   import {
+    formatLocalizedAccountName,
     NO_CATEGORY_SELECTED,
+    type AddTransferAccountOption,
     type AddTransferFormFields,
   } from '../../transfers/addTransferFormState';
   import type { AddTransferOptionsState } from './addTransferOptionsController';
+  import LastUsedAccountButton from './LastUsedAccountButton.svelte';
   import {
     appendAmountInputDigit,
     formatAmountInputValue,
@@ -19,12 +21,16 @@
     controlsAreDisabled,
     sourceAccountIsDisabled,
     clearValidation,
+    lastUsedFromAccount = null,
+    lastUsedToAccount = null,
   }: {
     fields: AddTransferFormFields;
     optionsState: AddTransferOptionsState;
     controlsAreDisabled: boolean;
     sourceAccountIsDisabled: boolean;
     clearValidation: () => void;
+    lastUsedFromAccount?: AddTransferAccountOption | null;
+    lastUsedToAccount?: AddTransferAccountOption | null;
   } = $props();
   let amountInputElement = $state<HTMLInputElement | null>(null);
   const allowedAmountNavigationKeys = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
@@ -73,15 +79,8 @@
     updateAmountValue(formatAmountInputValue(event.clipboardData?.getData('text') ?? ''));
   };
 
-  const getAccountName = (account: { name: string; accountTypeId: number | null }) => {
-    if (account.accountTypeId === PRIMARY_INCOME_ACCOUNT_TYPE_ID) {
-      return $_('transfers.primaryIncome');
-    }
-    if (account.accountTypeId === PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID) {
-      return $_('transfers.primarySpendings');
-    }
-    return account.name;
-  };
+  const getAccountName = (account: { name: string; accountTypeId: number | null }) =>
+    formatLocalizedAccountName(account, $_);
 
   const navIconBaseUrl = import.meta.env.BASE_URL;
   const categoryIconUrl = `${navIconBaseUrl}icons/category_55.png`;
@@ -152,9 +151,24 @@
 </div>
 
 <div class="add-transfer-form__field">
-  <label class="add-transfer-form__label" for="add-transfer-from-account"
-    >{$_('addTransfer.fromAccount')}</label
-  >
+  <div class="add-transfer-form__label-header">
+    <label class="add-transfer-form__label" for="add-transfer-from-account"
+      >{$_('addTransfer.fromAccount')}</label
+    >
+    {#if lastUsedFromAccount !== null}
+      <LastUsedAccountButton
+        account={lastUsedFromAccount}
+        idPrefix="add-transfer-from-last-used"
+        rowTestId="add-transfer-from-last-used-row"
+        buttonTestId="add-transfer-from-last-used"
+        disabled={sourceAccountIsDisabled}
+        onSelect={(accountId) => {
+          fields.fromAccountId = accountId;
+          clearValidation();
+        }}
+      />
+    {/if}
+  </div>
   <select
     id="add-transfer-from-account"
     class="app-input"
@@ -170,9 +184,24 @@
 </div>
 
 <div class="add-transfer-form__field">
-  <label class="add-transfer-form__label" for="add-transfer-to-account"
-    >{$_('addTransfer.toAccount')}</label
-  >
+  <div class="add-transfer-form__label-header">
+    <label class="add-transfer-form__label" for="add-transfer-to-account"
+      >{$_('addTransfer.toAccount')}</label
+    >
+    {#if lastUsedToAccount !== null}
+      <LastUsedAccountButton
+        account={lastUsedToAccount}
+        idPrefix="add-transfer-to-last-used"
+        rowTestId="add-transfer-to-last-used-row"
+        buttonTestId="add-transfer-to-last-used"
+        disabled={controlsAreDisabled}
+        onSelect={(accountId) => {
+          fields.toAccountId = accountId;
+          clearValidation();
+        }}
+      />
+    {/if}
+  </div>
   <select
     id="add-transfer-to-account"
     class="app-input"
