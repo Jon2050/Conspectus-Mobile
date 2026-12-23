@@ -50,8 +50,12 @@ describe('TransfersRoute', () => {
     expect(body).toContain('aria-label="Vorheriger Monat"');
     expect(body).toContain('aria-label="Nächster Monat"');
     expect(body).toContain('data-testid="transfers-month-label"');
+    expect(body).toContain('data-testid="transfers-route-status"');
     expect(body).toContain('data-testid="transfers-month-swipe-surface"');
     expect(body).toContain('aria-label="Wischbereich für Transfermonate"');
+    expect(body.indexOf('data-testid="transfers-route-status"')).toBeLessThan(
+      body.indexOf('data-testid="transfers-sort-button"'),
+    );
     expect(body).toContain('transfers-route__drag-track');
     expect(body).toContain('transform: translateX(0.0px);');
   });
@@ -73,6 +77,17 @@ describe('TransfersRoute', () => {
     });
 
     expect(body).toContain('data-testid="transfers-route-loading"');
+    expect(body).not.toContain('data-testid="transfers-sort-button"');
+  });
+
+  it('hides the sort button when controller is in error state', () => {
+    const controller = createMockController('error');
+    const { body } = render(TransfersRoute, {
+      props: { controller: controller as unknown as TransfersRouteController },
+    });
+
+    expect(body).toContain('transfers-route__status--error');
+    expect(body).not.toContain('data-testid="transfers-sort-button"');
   });
 
   it('shows empty state when no transfers exist for the month', () => {
@@ -83,6 +98,7 @@ describe('TransfersRoute', () => {
 
     expect(body).toContain('data-testid="transfers-route-empty"');
     expect(body).not.toContain('data-testid="transfers-route-status"');
+    expect(body).not.toContain('data-testid="transfers-sort-button"');
     expect(body).not.toContain('Für diesen Monat sind keine Transfers vorhanden.');
     expect(body).toContain('Es gibt keine Transfers für diesen Monat.');
   });
