@@ -13,7 +13,7 @@ test('starts every settings section collapsed and keeps each section independent
   await installReadyAddTransferTestDb(page);
   await page.goto(appPath('#/settings'));
   const sections = page.locator('.settings-section');
-  await expect(sections).toHaveCount(5);
+  await expect(sections).toHaveCount(6);
   for (const section of await sections.all()) {
     await expect(section).not.toHaveAttribute('open');
   }
@@ -32,7 +32,7 @@ test('starts every settings section collapsed and keeps each section independent
   await page.getByTestId('settings-safety-section').locator('summary').click();
   await expect(page.getByTestId('settings-safety-recovery')).toBeVisible();
   await page.reload();
-  await expect(sections).toHaveCount(5);
+  await expect(sections).toHaveCount(6);
   await expect(page.locator('.settings-section[open]')).toHaveCount(0);
 });
 
@@ -280,13 +280,16 @@ test('shows relevant transfer accounts and matches internal accents to neutral a
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     const colors = await internal.evaluate((element) => ({
-      border: getComputedStyle(element).borderLeftColor,
+      icon: getComputedStyle(element.querySelector('.transfer-card__semantic-icon')!).color,
       amount: getComputedStyle(element.querySelector('.transfer-card__amount')!).color,
     }));
-    expect(colors.border).toBe(colors.amount);
-    const incomeBorder = await page
+    expect(colors.icon).toBe(colors.amount);
+    const incomeIcon = await page
       .getByTestId('transfer-card-1')
-      .evaluate((element) => getComputedStyle(element).borderLeftColor);
-    expect(colors.border).not.toBe(incomeBorder);
+      .evaluate(
+        (element) =>
+          getComputedStyle(element.querySelector('.transfer-card__semantic-icon')!).color,
+      );
+    expect(colors.icon).not.toBe(incomeIcon);
   }
 });

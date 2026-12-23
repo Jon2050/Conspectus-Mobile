@@ -75,6 +75,11 @@ export type TransferCommitTranslator = (
   options?: { readonly values?: Record<string, string | number> },
 ) => string;
 
+export interface TransferCommitSavedInfo {
+  readonly contextKey: string | null;
+  readonly commands: readonly CreateTransferInput[];
+}
+
 export interface TransferCommitController {
   getState(): TransferCommitState;
   subscribe(listener: (state: TransferCommitState) => void): () => void;
@@ -141,6 +146,7 @@ export const createTransferCommitController = (
     commands: readonly CreateTransferInput[],
     options: AddTransferOptionsState,
   ) => ReceiptTransferPreparationError | null,
+  onSaved?: (info: TransferCommitSavedInfo) => void,
 ): TransferCommitController => {
   let state = INITIAL_STATE;
   let generation = 0;
@@ -150,6 +156,7 @@ export const createTransferCommitController = (
   let pendingContext: DatabaseUploadOptions['context'];
   let outcomeIsUnknown = false;
   let pendingCommands: readonly CreateTransferInput[] | null = null;
+  let committedCommands: readonly CreateTransferInput[] | null = null;
   const listeners = new Set<(state: TransferCommitState) => void>();
 
   const publish = (nextState: TransferCommitState): void => {
@@ -181,11 +188,17 @@ export const createTransferCommitController = (
   };
 
   const setSaved = (createdCount: number, t: TransferCommitTranslator): void => {
+    const savedCommands = committedCommands;
+    const savedContextKey = expectedContextKey;
     outcomeIsUnknown = false;
     pendingBytes = null;
     pendingETag = null;
     pendingContext = undefined;
     pendingCommands = null;
+    committedCommands = null;
+    if (savedCommands !== null && savedCommands.length > 0) {
+      onSaved?.({ contextKey: savedContextKey, commands: savedCommands });
+    }
     publish({
       phase: 'saved',
       createdCount,
@@ -248,6 +261,7 @@ export const createTransferCommitController = (
     pendingETag = null;
     pendingContext = undefined;
     pendingCommands = null;
+    committedCommands = null;
     conflictRecoveryService.discardStaleRuntime();
     publish({
       phase: 'local_commit_syncing',
@@ -296,6 +310,7 @@ export const createTransferCommitController = (
       pendingETag = null;
       pendingContext = undefined;
       pendingCommands = null;
+      committedCommands = null;
       publishError('invalidated', {
         code: outcomeIsUnknown ? 'remote_outcome_unknown' : 'context_changed',
         detail: null,
@@ -313,6 +328,7 @@ export const createTransferCommitController = (
         toastStore.show(t('addTransfer.receipt.commit.conflict'), 'error');
         return;
       }
+      committedCommands = null;
       publish({ ...state, phase: 'conflict_syncing', error: null, recoveryProgress: null });
       try {
         await conflictRecoveryService.syncLatestDatabase({
@@ -374,6 +390,7 @@ export const createTransferCommitController = (
     token: number,
   ): Promise<void> => {
     pendingCommands = commands;
+    committedCommands = commands;
     publish({
       phase: 'local_save',
       createdCount: commands.length,
@@ -408,6 +425,7 @@ export const createTransferCommitController = (
       pendingETag = null;
       pendingContext = undefined;
       pendingCommands = null;
+      committedCommands = null;
       publishError('failed', {
         code: 'local_failed',
         detail: detailFrom(error),
@@ -440,6 +458,7 @@ export const createTransferCommitController = (
       const error = validateCommands(commands, context, true);
       if (error !== null) {
         pendingCommands = null;
+        committedCommands = null;
         publishError('failed', error);
         return;
       }
@@ -455,6 +474,7 @@ export const createTransferCommitController = (
           pendingETag = null;
           pendingContext = undefined;
           pendingCommands = null;
+          committedCommands = null;
         }
         publishError(
           error.code === 'offline' ? 'upload_failed' : 'invalidated',
@@ -501,6 +521,7 @@ export const createTransferCommitController = (
         if (error !== null) {
           publishError('failed', error);
           pendingCommands = null;
+          committedCommands = null;
           return;
         }
         publish({ ...state, phase: 'conflict_ready', error: null, recoveryProgress: null });
@@ -520,6 +541,7 @@ export const createTransferCommitController = (
       const error = validateCommands(pendingCommands, context, true);
       if (error !== null) {
         pendingCommands = null;
+        committedCommands = null;
         publishError('failed', error);
         return;
       }
@@ -540,6 +562,7 @@ export const createTransferCommitController = (
       pendingETag = null;
       pendingContext = undefined;
       pendingCommands = null;
+      committedCommands = null;
       expectedContextKey = null;
       publishError('invalidated', {
         code: outcomeIsUnknown ? 'remote_outcome_unknown' : 'context_changed',
@@ -555,6 +578,7 @@ export const createTransferCommitController = (
       pendingETag = null;
       pendingContext = undefined;
       pendingCommands = null;
+      committedCommands = null;
       expectedContextKey = null;
       publish(INITIAL_STATE);
     },

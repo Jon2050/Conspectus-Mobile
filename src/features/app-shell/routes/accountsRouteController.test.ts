@@ -12,17 +12,19 @@ const getStateSnapshot = (state: AccountsRouteState): AccountsRouteState => ({
     amountCents: account.amountCents,
     amountSemantic: account.amountSemantic,
   })),
+  totalBalance: state.totalBalance ? { ...state.totalBalance } : null,
   error:
     state.error === null
       ? null
       : {
           message: state.error.message,
+          ...(state.error.messageKey === undefined ? {} : { messageKey: state.error.messageKey }),
           cause: state.error.cause,
         },
 });
 
 describe('accounts route controller', () => {
-  it('loads account rows into ready cards with amount semantics and formatting', async () => {
+  it('loads account rows into ready cards with signed net total and semantics', async () => {
     const listVisibleNonPrimaryAccounts = vi.fn(() => [
       { accountId: 12, name: 'Cash', amountCents: 1250, accountTypeId: null },
       { accountId: 18, name: 'Loan', amountCents: -9750, accountTypeId: null },
@@ -33,6 +35,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'loading',
       accounts: [],
+      totalBalance: null,
       error: null,
     });
 
@@ -61,7 +64,60 @@ describe('accounts route controller', () => {
           amountSemantic: 'neutral',
         },
       ],
+      totalBalance: {
+        amountCents: -8500,
+        amountSemantic: 'negative',
+      },
       error: null,
+    });
+  });
+
+  it.each([
+    {
+      label: 'positive net total',
+      amounts: [1500, 2500],
+      expected: { amountCents: 4000, amountSemantic: 'positive' },
+    },
+    {
+      label: 'zero net total',
+      amounts: [2500, -2500],
+      expected: { amountCents: 0, amountSemantic: 'neutral' },
+    },
+  ])('computes $label across visible accounts', async ({ amounts, expected }) => {
+    const controller = createAccountsRouteController({
+      listVisibleNonPrimaryAccounts: () =>
+        amounts.map((amountCents, index) => ({
+          accountId: index + 1,
+          name: `Account ${index + 1}`,
+          amountCents,
+          accountTypeId: 3,
+        })),
+    });
+
+    await controller.load();
+
+    expect(controller.getState().totalBalance).toEqual(expected);
+  });
+
+  it('fails safely with a localized range error when total sum exceeds safe integers', async () => {
+    const controller = createAccountsRouteController({
+      listVisibleNonPrimaryAccounts: () => [
+        { accountId: 1, name: 'Big', amountCents: Number.MAX_SAFE_INTEGER, accountTypeId: 3 },
+        { accountId: 2, name: 'More', amountCents: 1, accountTypeId: 3 },
+      ],
+    });
+
+    await controller.load();
+
+    expect(controller.getState()).toEqual({
+      operation: 'error',
+      accounts: [],
+      totalBalance: null,
+      error: {
+        message: 'Account balance total exceeds supported range.',
+        messageKey: 'accounts.totalOverflow',
+        cause: expect.any(RangeError),
+      },
     });
   });
 
@@ -74,6 +130,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'empty',
       accounts: [],
+      totalBalance: null,
       error: null,
     });
   });
@@ -90,6 +147,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'error',
       accounts: [],
+      totalBalance: null,
       error: {
         message: 'Mock account query failure.',
         cause: queryError,
@@ -108,6 +166,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'empty',
       accounts: [],
+      totalBalance: null,
       error: null,
     });
   });
@@ -124,6 +183,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'error',
       accounts: [],
+      totalBalance: null,
       error: { message: 'Connection is required to load the database.' },
     });
   });
@@ -143,6 +203,7 @@ describe('accounts route controller', () => {
     expect(controller.getState()).toEqual({
       operation: 'error',
       accounts: [],
+      totalBalance: null,
       error: {
         message: 'Failed to load visible non-primary accounts.',
         cause: queryError,

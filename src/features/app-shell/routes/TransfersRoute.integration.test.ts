@@ -9,6 +9,7 @@ import {
   createBrowserDbRuntime,
   createTransferMonthQueryService,
   createAccountQueryService,
+  createCategoryGroupQueryService,
   createCategoryQueryService,
 } from '@db';
 import TransfersRoute from './TransfersRoute.svelte';
@@ -37,11 +38,13 @@ describe('TransfersRoute Integration', () => {
     const transferQueryService = createTransferMonthQueryService(runtime);
     const accountQueryService = createAccountQueryService(runtime);
     const categoryQueryService = createCategoryQueryService(runtime);
+    const categoryGroupQueryService = createCategoryGroupQueryService(runtime);
 
     const controller = createTransfersRouteController(
       transferQueryService,
       accountQueryService,
       categoryQueryService,
+      categoryGroupQueryService,
     );
 
     await controller.load(toEpochDay(2024, 4, 15));

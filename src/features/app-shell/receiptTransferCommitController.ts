@@ -20,15 +20,25 @@ import {
   createAppDatabaseConflictRecoveryService,
   type DatabaseConflictRecoveryService,
 } from './databaseConflictRecoveryService';
+import { appLastUsedAccountsStore, type LastUsedAccountsStore } from './lastUsedAccountsStore';
 
 export const createReceiptTransferCommitController = (
   service: TransferBatchSaveExportService = createAppTransferSaveExportService(),
   recovery: DatabaseConflictRecoveryService = createAppDatabaseConflictRecoveryService(),
   toasts: Pick<ToastStore, 'show'> = appToastStore,
+  lastUsedAccountsStore: Pick<LastUsedAccountsStore, 'recordForContext'> = appLastUsedAccountsStore,
 ) =>
   createTransferCommitController(
     service,
     recovery,
     toasts,
     validatePreparedReceiptTransferCommands,
+    ({ contextKey, commands }) => {
+      const sourceAccountId = commands[0]?.fromAccountId;
+      if (sourceAccountId !== undefined) {
+        lastUsedAccountsStore.recordForContext(contextKey, {
+          receiptSourceAccountId: sourceAccountId,
+        });
+      }
+    },
   );

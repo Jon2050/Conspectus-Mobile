@@ -506,12 +506,21 @@ reuse, and application operation:
 - the token-free authentication restoration hint described above;
 - PWA/service-worker caches and short-lived UI state.
 - the browser-wide transfer-list sort preference (oldest first by default or newest first),
-  applied only to presentation and retained across app restarts.
+  applied only to presentation and retained across app restarts;
+- the browser-wide startup tab preference (`conspectus.startupTab`: `accounts` by default,
+  `transfers`, or `add`), applied only when opening without a valid explicit hash route;
+- the browser-wide Transfers monthly summary visibility toggles
+  (`conspectus.transfersSummaryPreferences`, defaulting to Expenses only);
+- per-account, per-binding last-used manual and receipt account IDs (`conspectus.lastUsedAccounts`),
+  recorded only after confirmed save commits to power quick-select buttons.
 
 Confirmed local reset clears app-owned bindings, database snapshots, and app cache data after
-closing active Dexie connections. It also clears OpenRouter receipt settings and their in-memory UI
-state. It intentionally preserves the Microsoft authentication session and restoration hint so the
-user can rebind without an unnecessary sign-in. Sign-out remains a separate explicit action.
+closing active Dexie connections. It also clears OpenRouter receipt settings, stored last-used
+account quick-select entries (`conspectus.lastUsedAccounts`), and their in-memory UI state. It
+intentionally preserves the Microsoft authentication session, restoration hint, and browser-wide
+presentation preferences (startup tab, Transfers monthly summary toggles, and transfer-list sort
+order) so the user can rebind without an unnecessary sign-in. Sign-out remains a separate explicit
+action.
 
 ## PWA lifecycle and deployment
 

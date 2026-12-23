@@ -1,5 +1,5 @@
 // Verifies route parsing and bottom-navigation metadata contracts for hash-based routing.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APP_ROUTES,
@@ -8,6 +8,8 @@ import {
   resolveRouteFromHash,
   toRouteHash,
 } from './hashRouting';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('hashRouting', () => {
   it('resolves known routes from hash URLs', () => {
@@ -120,6 +122,37 @@ describe('hashRouting', () => {
     expect(observedRoutes.at(-1)).toBe('settings');
     expect(observedRoutes).toEqual(['accounts', 'transfers', 'add', 'settings']);
 
+    unsubscribe();
+  });
+
+  it('uses configured startup tab when hash is empty, root, or unknown while honoring explicit hashes', () => {
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => 'transfers',
+      },
+    });
+
+    expect(resolveRouteFromHash('')).toBe('transfers');
+    expect(resolveRouteFromHash('#')).toBe('transfers');
+    expect(resolveRouteFromHash('#/')).toBe('transfers');
+    expect(resolveRouteFromHash('#/unknown')).toBe('transfers');
+    expect(resolveRouteFromHash('#/settings')).toBe('settings');
+    expect(resolveRouteFromHash('#/accounts')).toBe('accounts');
+    expect(resolveRouteFromHash('#/add?source=shortcut')).toBe('add');
+
+    const store = createHashRouteStore(
+      {
+        location: { hash: '' },
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+      () => 'add',
+    );
+    let current = '';
+    const unsubscribe = store.subscribe((route) => {
+      current = route;
+    });
+    expect(current).toBe('add');
     unsubscribe();
   });
 });

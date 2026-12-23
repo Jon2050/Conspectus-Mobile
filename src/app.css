@@ -23,6 +23,18 @@
   --negative: #ef4444;
   --amount-positive: #0f6b43;
   --amount-negative: #b42318;
+  --hero-surface: #113633;
+  --hero-border: rgba(20, 184, 166, 0.35);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.78);
+  --hero-positive: #6ee7b7;
+  --hero-negative: #fca5a5;
+  --hero-neutral: #d1d5db;
+  --selection-bg: #1e293b;
+  --selection-fg: #ffffff;
+  --selection-positive: #6ee7b7;
+  --selection-negative: #fca5a5;
+  --selection-neutral: #cbd5e1;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -46,6 +58,18 @@
     --accent-soft: #134e4a;
     --amount-positive: #34d399;
     --amount-negative: #fca5a5;
+    --hero-surface: #0f2928;
+    --hero-border: rgba(20, 184, 166, 0.32);
+    --hero-text: #f9fafb;
+    --hero-muted: rgba(249, 250, 251, 0.74);
+    --hero-positive: #6ee7b7;
+    --hero-negative: #fca5a5;
+    --hero-neutral: #cbd5e1;
+    --selection-bg: #e2e8f0;
+    --selection-fg: #0f172a;
+    --selection-positive: #0f6b43;
+    --selection-negative: #b42318;
+    --selection-neutral: #475569;
     --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
     --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
@@ -389,6 +413,137 @@ body {
   border-radius: var(--radius-md);
   color: #991b1b;
   background: #fef2f2;
+}
+
+.semantic-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.55rem;
+  flex: none;
+}
+
+.semantic-badge--positive {
+  color: var(--amount-positive);
+  background: color-mix(in srgb, var(--positive) 14%, transparent);
+}
+
+.semantic-badge--negative {
+  color: var(--amount-negative);
+  background: color-mix(in srgb, var(--negative) 12%, transparent);
+}
+
+.semantic-badge--neutral {
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+}
+
+.accounts-total-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.9rem 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--hero-border);
+  background: var(--hero-surface);
+  color: var(--hero-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.accounts-total-hero__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--hero-muted);
+  overflow-wrap: anywhere;
+}
+
+.accounts-total-hero__amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--hero-text);
+}
+
+.accounts-total-hero--positive .accounts-total-hero__amount {
+  color: var(--hero-positive);
+}
+
+.accounts-total-hero--negative .accounts-total-hero__amount {
+  color: var(--hero-negative);
+}
+
+.accounts-total-hero--neutral .accounts-total-hero__amount {
+  color: var(--hero-neutral);
+}
+
+.summary-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.4rem 0.8rem;
+}
+
+.summary-row + .summary-row {
+  border-top: 1px solid var(--border);
+}
+
+.summary-row + .summary-row--balance {
+  border-top: 1.5px solid color-mix(in srgb, var(--text-primary) 20%, var(--border));
+}
+
+.summary-row__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.summary-row--balance .summary-row__label {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.summary-row__amount {
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: none;
+  color: var(--text-primary);
+}
+
+.summary-row--positive .summary-row__amount {
+  color: var(--amount-positive);
+}
+
+.summary-row--negative .summary-row__amount {
+  color: var(--amount-negative);
+}
+
+.summary-row--neutral .summary-row__amount {
+  color: var(--text-secondary);
 }
 
 @media (min-width: 768px) {

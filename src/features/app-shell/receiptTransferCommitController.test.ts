@@ -93,16 +93,22 @@ describe('receipt transfer commit controller', () => {
     expect(service.createTransferBatchAndExport).not.toHaveBeenCalled();
   });
 
-  it('commits one immutable batch and reports the exact created count after upload', async () => {
+  it('commits one immutable batch, records last-used receipt source account, and reports count', async () => {
     const service = saveService();
     const toasts = toastStore();
-    const controller = createReceiptTransferCommitController(service, recoveryService(), toasts);
+    const recordForContext = vi.fn();
+    const controller = createReceiptTransferCommitController(service, recoveryService(), toasts, {
+      recordForContext,
+    });
 
     await controller.commit(commands('First', 'Second'), context(), t);
 
     expect(service.createTransferBatchAndExport).toHaveBeenCalledOnce();
     expect(controller.getState()).toMatchObject({ phase: 'saved', createdCount: 2, error: null });
     expect(toasts.show).toHaveBeenCalledWith('addTransfer.receipt.commit.successMany:2', 'success');
+    expect(recordForContext).toHaveBeenCalledExactlyOnceWith('account|drive|item', {
+      receiptSourceAccountId: 11,
+    });
   });
 
   it('retains only exported bytes for transport retry and never repeats the batch write', async () => {
@@ -162,19 +168,28 @@ describe('receipt transfer commit controller', () => {
         persistedAtIso: '2026-07-31T00:01:00.000Z',
       });
     const recovery = recoveryService();
-    const controller = createReceiptTransferCommitController(service, recovery, toastStore());
+    const recordForContext = vi.fn();
+    const controller = createReceiptTransferCommitController(service, recovery, toastStore(), {
+      recordForContext,
+    });
 
     await controller.commit(commands('Conflict'), context(), t);
     expect(controller.getState().phase).toBe('conflict');
     expect(recovery.discardStaleRuntime).toHaveBeenCalledOnce();
+    expect(recordForContext).not.toHaveBeenCalled();
 
     await controller.resolveConflict(async () => context(), t);
     expect(controller.getState().phase).toBe('conflict_ready');
     expect(service.createTransferBatchAndExport).toHaveBeenCalledOnce();
+    expect(recordForContext).not.toHaveBeenCalled();
 
     await controller.retryAfterConflict(context(), t);
     expect(service.createTransferBatchAndExport).toHaveBeenCalledTimes(2);
     expect(controller.getState().phase).toBe('saved');
+    expect(recordForContext).toHaveBeenCalledOnce();
+    expect(recordForContext).toHaveBeenCalledWith('account|drive|item', {
+      receiptSourceAccountId: 11,
+    });
   });
 
   it('discards and restores the authoritative runtime after a committed batch export failure', async () => {
@@ -190,7 +205,10 @@ describe('receipt transfer commit controller', () => {
       ),
     );
     const recovery = recoveryService();
-    const controller = createReceiptTransferCommitController(service, recovery, toastStore());
+    const recordForContext = vi.fn();
+    const controller = createReceiptTransferCommitController(service, recovery, toastStore(), {
+      recordForContext,
+    });
 
     await controller.commit(commands('Unexported'), context(), t);
 
@@ -201,6 +219,7 @@ describe('receipt transfer commit controller', () => {
       error: { code: 'local_failed' },
     });
     expect(service.retryExportedDatabaseUpload).not.toHaveBeenCalled();
+    expect(recordForContext).not.toHaveBeenCalled();
   });
 
   it('restores the authoritative runtime when cached upload metadata disappears after commit', async () => {
@@ -285,13 +304,21 @@ describe('receipt transfer commit controller', () => {
       new DatabaseUploadError('remote_commit_cache_failed', 'Cache failed after remote save'),
     );
     const recovery = recoveryService();
-    const controller = createReceiptTransferCommitController(service, recovery, toastStore());
+    const recordForContext = vi.fn();
+    const controller = createReceiptTransferCommitController(service, recovery, toastStore(), {
+      recordForContext,
+    });
 
     await controller.commit(commands('Retry remote save'), context(), t);
+    expect(recordForContext).not.toHaveBeenCalled();
     await controller.retryUpload(context({ isVerifiedCurrent: false }), t);
 
     expect(recovery.syncLatestDatabase).toHaveBeenCalledOnce();
     expect(controller.getState().phase).toBe('saved');
+    expect(recordForContext).toHaveBeenCalledOnce();
+    expect(recordForContext).toHaveBeenCalledWith('account|drive|item', {
+      receiptSourceAccountId: 11,
+    });
     await controller.retryUpload(context(), t);
     expect(service.retryExportedDatabaseUpload).toHaveBeenCalledOnce();
   });
@@ -362,5 +389,64 @@ describe('receipt transfer commit controller', () => {
       phase: 'invalidated',
       error: { code: 'context_changed' },
     });
+  });
+
+  it('does not record last-used receipt account after context_changed or byte-only retry conflict', async () => {
+    const contextChangedService = saveService();
+    vi.mocked(contextChangedService.createTransferBatchAndExport).mockRejectedValueOnce(
+      new TransferBatchUploadPendingError(
+        {
+          batchResult: {
+            transferIds: [40],
+            createdCount: 1,
+            persistedAtIso: '2026-07-31T00:00:00.000Z',
+          },
+          dbBytes: Uint8Array.from([1]),
+        },
+        new DatabaseUploadError('context_changed', 'Context changed'),
+      ),
+    );
+    const contextChangedRecorder = vi.fn();
+    const invalidatedController = createReceiptTransferCommitController(
+      contextChangedService,
+      recoveryService(),
+      toastStore(),
+      { recordForContext: contextChangedRecorder },
+    );
+
+    await invalidatedController.commit(commands('Changed'), context(), t);
+    expect(invalidatedController.getState().phase).toBe('invalidated');
+    expect(contextChangedRecorder).not.toHaveBeenCalled();
+
+    const conflictAfterRetryService = saveService();
+    const dbBytes = Uint8Array.from([1, 2]);
+    vi.mocked(conflictAfterRetryService.createTransferBatchAndExport).mockRejectedValueOnce(
+      new TransferBatchUploadPendingError(
+        {
+          batchResult: {
+            transferIds: [41],
+            createdCount: 1,
+            persistedAtIso: '2026-07-31T00:00:00.000Z',
+          },
+          dbBytes,
+        },
+        new DatabaseUploadError('upload_failed', 'Temporary upload failure', undefined, '"etag-1"'),
+      ),
+    );
+    vi.mocked(conflictAfterRetryService.retryExportedDatabaseUpload).mockRejectedValueOnce(
+      new DatabaseUploadError('conflict', 'Precondition failed'),
+    );
+    const conflictRecorder = vi.fn();
+    const conflictController = createReceiptTransferCommitController(
+      conflictAfterRetryService,
+      recoveryService(),
+      toastStore(),
+      { recordForContext: conflictRecorder },
+    );
+
+    await conflictController.commit(commands('Lost ack'), context(), t);
+    await conflictController.retryUpload(context({ isVerifiedCurrent: false }), t);
+    expect(conflictController.getState().phase).toBe('failed');
+    expect(conflictRecorder).not.toHaveBeenCalled();
   });
 });

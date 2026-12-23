@@ -4,15 +4,23 @@ import {
   PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID,
   isDbRuntimeError,
   type AccountQueryService,
+  type CategoryGroupQueryService,
   type CategoryQueryService,
   type TransferMonthQueryService,
 } from '@db';
 import { type AmountSemantic } from '@shared';
+import {
+  computeCategoryGroupSummaries,
+  computeTransfersMonthlySummary,
+  type CategoryGroupSummary,
+  type TransfersMonthlySummary,
+} from './transfersSummary';
 
 export type TransfersRouteOperation = 'loading' | 'ready' | 'empty' | 'error';
 
 export interface TransfersRouteError {
   readonly message: string;
+  readonly messageKey?: string;
   readonly cause?: unknown;
 }
 
@@ -25,6 +33,7 @@ export interface TransfersRouteTransfer {
   readonly fromAccountName: string;
   readonly toAccountName: string;
   readonly categoryNames: readonly string[];
+  readonly categoryIds: readonly number[];
   readonly buyplace: string | null;
   readonly fromAccountTypeId: number | null;
   readonly toAccountTypeId: number | null;
@@ -33,6 +42,8 @@ export interface TransfersRouteTransfer {
 export interface TransfersRouteState {
   readonly operation: TransfersRouteOperation;
   readonly transfers: readonly TransfersRouteTransfer[];
+  readonly summary: TransfersMonthlySummary | null;
+  readonly categoryGroups: readonly CategoryGroupSummary[];
   readonly error: TransfersRouteError | null;
 }
 
@@ -47,7 +58,13 @@ export interface TransfersRouteController {
 const INITIAL_STATE: TransfersRouteState = {
   operation: 'loading',
   transfers: [],
+  summary: null,
+  categoryGroups: [],
   error: null,
+};
+
+const EMPTY_CATEGORY_GROUP_QUERY_SERVICE: Pick<CategoryGroupQueryService, 'listCategoryGroups'> = {
+  listCategoryGroups: () => [],
 };
 
 const toTransfersRouteError = (error: unknown, fallbackMessage: string): TransfersRouteError => {
@@ -64,6 +81,10 @@ export const createTransfersRouteController = (
   transferMonthQueryService: Pick<TransferMonthQueryService, 'listTransfersByMonth'>,
   accountQueryService: Pick<AccountQueryService, 'listAllAccounts'>,
   categoryQueryService: Pick<CategoryQueryService, 'listAllCategories'>,
+  categoryGroupQueryService: Pick<
+    CategoryGroupQueryService,
+    'listCategoryGroups'
+  > = EMPTY_CATEGORY_GROUP_QUERY_SERVICE,
 ): TransfersRouteController => {
   let state: TransfersRouteState = INITIAL_STATE;
   const listeners = new Set<TransfersRouteStateListener>();
@@ -96,6 +117,8 @@ export const createTransfersRouteController = (
       updateState({
         operation: 'loading',
         transfers: [],
+        summary: null,
+        categoryGroups: [],
         error: null,
       });
 
@@ -103,6 +126,8 @@ export const createTransfersRouteController = (
         updateState({
           operation: 'error',
           transfers: [],
+          summary: null,
+          categoryGroups: [],
           error: { message: syncErrorMessage },
         });
         return;
@@ -110,11 +135,14 @@ export const createTransfersRouteController = (
 
       try {
         const rawTransfers = transferMonthQueryService.listTransfersByMonth(monthAnchorEpochDay);
+        const rawCategoryGroups = categoryGroupQueryService.listCategoryGroups();
 
         if (rawTransfers.length === 0) {
           updateState({
             operation: 'empty',
             transfers: [],
+            summary: computeTransfersMonthlySummary([]),
+            categoryGroups: computeCategoryGroupSummaries([], rawCategoryGroups),
             error: null,
           });
           return;
@@ -152,15 +180,21 @@ export const createTransfersRouteController = (
             fromAccountName: fromAccount?.name ?? `Unknown (${t.fromAccountId})`,
             toAccountName: toAccount?.name ?? `Unknown (${t.toAccountId})`,
             categoryNames: t.categoryIds.map((id) => categoryMap.get(id) ?? `Unknown (${id})`),
+            categoryIds: t.categoryIds,
             buyplace: t.buyplace,
             fromAccountTypeId: fromAccount?.accountTypeId ?? null,
             toAccountTypeId: toAccount?.accountTypeId ?? null,
           };
         });
 
+        const summary = computeTransfersMonthlySummary(transfers);
+        const categoryGroups = computeCategoryGroupSummaries(transfers, rawCategoryGroups);
+
         updateState({
           operation: 'ready',
           transfers,
+          summary,
+          categoryGroups,
           error: null,
         });
       } catch (error) {
@@ -168,7 +202,24 @@ export const createTransfersRouteController = (
           updateState({
             operation: 'empty',
             transfers: [],
+            summary: null,
+            categoryGroups: [],
             error: null,
+          });
+          return;
+        }
+
+        if (error instanceof RangeError) {
+          updateState({
+            operation: 'error',
+            transfers: [],
+            summary: null,
+            categoryGroups: [],
+            error: {
+              message: 'Monthly transfer summary exceeds supported range.',
+              messageKey: 'transfers.summaryOverflow',
+              cause: error,
+            },
           });
           return;
         }
@@ -176,6 +227,8 @@ export const createTransfersRouteController = (
         updateState({
           operation: 'error',
           transfers: [],
+          summary: null,
+          categoryGroups: [],
           error: toTransfersRouteError(error, 'Failed to load transfers for the selected month.'),
         });
       }

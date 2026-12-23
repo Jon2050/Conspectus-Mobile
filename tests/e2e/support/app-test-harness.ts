@@ -20,7 +20,7 @@ export const appPath = (suffix = ''): string => `${APP_BASE_PATH}${suffix}`;
 export const expandSettingsSections = async (page: Page): Promise<void> => {
   if (!page.url().endsWith('#/settings')) return;
   await page.getByTestId('settings-account-section').locator('summary').waitFor();
-  for (const id of ['account', 'safety', 'build', 'database', 'receipt']) {
+  for (const id of ['account', 'safety', 'display', 'build', 'database', 'receipt']) {
     const section = page.getByTestId(`settings-${id}-section`);
     if ((await section.count()) && (await section.getAttribute('open')) === null) {
       await section.locator(':scope > summary').click();
@@ -303,11 +303,18 @@ export type MockDbRuntimeTransferRow = {
   readonly buyplace: string | null;
 };
 
+export type MockDbRuntimeCategoryGroupRow = {
+  readonly categoryGroupId: number;
+  readonly name: string;
+  readonly categoryIds: readonly number[];
+};
+
 export type MockDbRuntimeOptions = {
   readonly accountRows?: readonly MockDbRuntimeAccountRow[];
   readonly fromAccountOptionRows?: readonly MockDbRuntimeAccountRow[];
   readonly toAccountOptionRows?: readonly MockDbRuntimeAccountRow[];
   readonly categoryRows?: readonly { readonly categoryId: number; readonly name: string }[];
+  readonly categoryGroupRows?: readonly MockDbRuntimeCategoryGroupRow[];
   readonly transferRows?: readonly MockDbRuntimeTransferRow[];
   readonly failAccountsQuery?: boolean;
   readonly accountsQueryErrorCode?: string;
@@ -854,6 +861,7 @@ export const installMockDbRuntime = async (
     const fromAccountOptionRows = mockOptions.fromAccountOptionRows ?? accountRows;
     const toAccountOptionRows = mockOptions.toAccountOptionRows ?? accountRows;
     const categoryRows = mockOptions.categoryRows ?? [];
+    const categoryGroupRows = mockOptions.categoryGroupRows ?? [];
     const transferRows = [...(mockOptions.transferRows ?? [])];
     let nextTransferId = Math.max(998, ...transferRows.map((transfer) => transfer.transferId)) + 1;
     let isOpen = mockOptions.forceAlwaysOpen ?? false;
@@ -889,9 +897,17 @@ export const installMockDbRuntime = async (
       const normalizedSql = sql.toLowerCase();
       return (
         normalizedSql.includes('from category') &&
+        !normalizedSql.includes('category_group') &&
         normalizedSql.includes('order by lower(name) asc')
       );
     };
+    const isCategoryGroupTablesQuery = (sql: string): boolean =>
+      sql.toLowerCase().includes('from sqlite_master') &&
+      sql.toLowerCase().includes('category_group');
+    const isCategoryGroupsQuery = (sql: string): boolean =>
+      sql.toLowerCase().includes('from category_group');
+    const isCategoryGroupMembersQuery = (sql: string): boolean =>
+      sql.toLowerCase().includes('from category__category_group');
     const isAllAccountsQuery = (sql: string): boolean => {
       const normalizedSql = sql.toLowerCase();
       return (
@@ -984,6 +1000,37 @@ export const installMockDbRuntime = async (
               {
                 columns: ['category_id', 'name'],
                 values: categoryRows.map((category) => [category.categoryId, category.name]),
+              },
+            ];
+          }
+
+          if (isCategoryGroupTablesQuery(sql)) {
+            return categoryGroupRows.length === 0
+              ? []
+              : [
+                  {
+                    columns: ['name'],
+                    values: [['category_group'], ['category__category_group']],
+                  },
+                ];
+          }
+
+          if (isCategoryGroupsQuery(sql)) {
+            return [
+              {
+                columns: ['category_group_id', 'group_name'],
+                values: categoryGroupRows.map((group) => [group.categoryGroupId, group.name]),
+              },
+            ];
+          }
+
+          if (isCategoryGroupMembersQuery(sql)) {
+            return [
+              {
+                columns: ['category_group_id', 'category_id'],
+                values: categoryGroupRows.flatMap((group) =>
+                  group.categoryIds.map((categoryId) => [group.categoryGroupId, categoryId]),
+                ),
               },
             ];
           }

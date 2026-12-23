@@ -73,9 +73,11 @@
       {#if state.operation === 'loading'}
         {$_('accounts.loading')}
       {:else if state.operation === 'error'}
-        {state.error?.cause
-          ? $_(presentOperationFailure(state.error.cause).messageKey)
-          : (state.error?.message ?? $_('accounts.errorDefault'))}
+        {state.error?.messageKey
+          ? $_(state.error.messageKey)
+          : state.error?.cause
+            ? $_(presentOperationFailure(state.error.cause).messageKey)
+            : (state.error?.message ?? $_('accounts.errorDefault'))}
       {/if}
     </p>
   {/if}
@@ -92,6 +94,23 @@
       </p>
     </div>
   {:else if state.operation === 'ready'}
+    {#if state.totalBalance !== null}
+      <article
+        class={`accounts-total-hero accounts-total-hero--${state.totalBalance.amountSemantic}`}
+        data-testid="accounts-total-balance"
+        data-amount-semantic={state.totalBalance.amountSemantic}
+        data-amount-cents={state.totalBalance.amountCents}
+      >
+        <span class="accounts-total-hero__label">{$_('accounts.totalBalance')}</span>
+        <span class="accounts-total-hero__amount" data-testid="accounts-total-balance-amount">
+          {formatAmountDisplay(
+            state.totalBalance.amountCents,
+            state.totalBalance.amountSemantic,
+            $locale,
+          )}
+        </span>
+      </article>
+    {/if}
     <ul class="accounts-route__cards" data-testid="accounts-route-cards">
       {#each state.accounts as account (account.accountId)}
         <li class="accounts-route__card-item">
@@ -162,7 +181,7 @@
     padding: 0;
     margin: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .accounts-route__card-item {
@@ -172,30 +191,18 @@
   .account-card {
     display: grid;
     gap: 0.25rem;
-    padding: 0.75rem;
-    border-radius: var(--radius-lg);
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--border);
     background: var(--surface-strong);
-    box-shadow: var(--shadow-sm);
-    border-left: 4px solid var(--accent);
-  }
-
-  .account-card--positive {
-    border-left-color: var(--positive);
-  }
-
-  .account-card--negative {
-    border-left-color: var(--negative);
-  }
-
-  .account-card--neutral {
-    border-left-color: var(--accent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   }
 
   .account-card__header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.8rem;
-    align-items: start;
+    gap: 0.75rem;
+    align-items: center;
     min-width: 0;
   }
 

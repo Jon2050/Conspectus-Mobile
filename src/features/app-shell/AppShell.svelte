@@ -19,7 +19,7 @@
     type NetworkStateStore,
     type SyncStateStore,
   } from '@shared';
-  import { appDatabaseSession } from './databaseSession';
+  import { appDatabaseSession, toDatabaseContextKey } from './databaseSession';
   import { createDatabaseRefreshController } from './databaseRefreshController';
   import { presentOperationFailure } from './failurePresentation';
   import LoadingPlaceholder from './components/LoadingPlaceholder.svelte';
@@ -40,13 +40,7 @@
   import { createCachedDatabaseSnapshotService } from './cachedDatabaseSnapshotService';
   import { resolveAppGraphClient } from './graphClientResolver';
   import { resolveAppDbRuntime } from './dbRuntimeResolver';
-  import {
-    APP_ROUTES,
-    createHashRouteStore,
-    DEFAULT_ROUTE,
-    toRouteHash,
-    type AppRouteKey,
-  } from './hashRouting';
+  import { APP_ROUTES, createHashRouteStore, toRouteHash, type AppRouteKey } from './hashRouting';
   import {
     createStartupFreshnessService,
     type StartupFreshnessDecision,
@@ -149,7 +143,7 @@
     editIsOpen = true;
   };
 
-  let currentRoute: AppRouteKey = DEFAULT_ROUTE;
+  let currentRoute: AppRouteKey = get(routeStore);
   let addTransferFields: AddTransferFormFields = createInitialFormFields();
   let addTransferSaveState: AddTransferSaveState = addTransferSaveController.getState();
   let receiptCommitState: ReceiptTransferCommitState = receiptCommitController.getState();
@@ -283,9 +277,23 @@
       contextKey:
         session.account === null || binding === null
           ? null
-          : `${session.account.homeAccountId}|${binding.driveId}|${binding.itemId}`,
+          : toDatabaseContextKey(session.account.homeAccountId, binding),
     };
   };
+
+  // Recomputes on binding store updates (sign-in/out/reset via setActiveAccountId) and sync transitions.
+  const resolveLastUsedContextKey = (
+    binding: DriveItemBinding | null,
+    syncState: { readonly state: string },
+  ): string | null => {
+    void syncState;
+    if (binding === null) {
+      return null;
+    }
+    const accountId = resolveAppAuthClient().getSession().account?.homeAccountId ?? null;
+    return accountId === null ? null : toDatabaseContextKey(accountId, binding);
+  };
+  $: lastUsedContextKey = resolveLastUsedContextKey(selectedBinding, $syncStateStore);
 
   const openMissingFileRecovery = (): void => {
     if (typeof window !== 'undefined') {
@@ -785,6 +793,7 @@
           {receiptPreparationController}
           {receiptCommitController}
           {resolveReceiptCommitIdentity}
+          {lastUsedContextKey}
           {networkStateStore}
           canOpenPanel={addTransferDatabaseIsReady}
           {canCreateTransfer}

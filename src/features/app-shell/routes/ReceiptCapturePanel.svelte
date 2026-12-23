@@ -2,10 +2,14 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n';
   import type { ReceiptCaptureController, ReceiptTransferPreparationState } from '../../receipt';
-  import type { AddTransferAccountOption } from '../../transfers/addTransferFormState';
+  import {
+    formatLocalizedAccountName,
+    type AddTransferAccountOption,
+  } from '../../transfers/addTransferFormState';
   import type { AddTransferOptionsState } from '../../transfers/transferOptions';
   import type { ReceiptReviewDraft } from '../../receipt/receiptReviewDraft';
   import ReceiptReviewForm from './ReceiptReviewForm.svelte';
+  import LastUsedAccountButton from './LastUsedAccountButton.svelte';
   let {
     receiptCaptureIsDisabled,
     receiptFileSelectionIsDisabled,
@@ -22,6 +26,8 @@
     reviewIsDisabled,
     sourceIsDisabled,
     handleReceiptDraftChange,
+    lastUsedSourceAccount = null,
+    onSelectLastUsedSourceAccount = () => {},
   }: {
     receiptCaptureIsDisabled: boolean;
     receiptFileSelectionIsDisabled: boolean;
@@ -38,6 +44,8 @@
     reviewIsDisabled: boolean;
     sourceIsDisabled: boolean;
     handleReceiptDraftChange: (draft: ReceiptReviewDraft) => void;
+    lastUsedSourceAccount?: AddTransferAccountOption | null;
+    onSelectLastUsedSourceAccount?: (accountId: number) => void;
   } = $props();
 
   let receiptCameraInputElement = $state<HTMLInputElement | null>(null);
@@ -184,9 +192,21 @@
 
     {#if receiptPreparationState.phase === 'processing' || receiptPreparationState.phase === 'waiting_for_source' || receiptPreparationState.phase === 'reviewing' || receiptPreparationState.phase === 'ready_for_commit'}
       <div class="add-transfer-form__field receipt-source-account">
-        <label class="add-transfer-form__label" for="receipt-source-account">
-          {$_('addTransfer.receipt.sourceAccount')}
-        </label>
+        <div class="add-transfer-form__label-header">
+          <label class="add-transfer-form__label" for="receipt-source-account">
+            {$_('addTransfer.receipt.sourceAccount')}
+          </label>
+          {#if lastUsedSourceAccount !== null}
+            <LastUsedAccountButton
+              account={lastUsedSourceAccount}
+              idPrefix="receipt-source-last-used"
+              rowTestId="receipt-source-last-used-row"
+              buttonTestId="receipt-source-last-used"
+              disabled={receiptPreparationState.phase === 'ready_for_commit' || sourceIsDisabled}
+              onSelect={onSelectLastUsedSourceAccount}
+            />
+          {/if}
+        </div>
         <select
           id="receipt-source-account"
           class="app-input"
@@ -197,7 +217,7 @@
         >
           <option value="">{$_('addTransfer.fromAccountPlaceholder')}</option>
           {#each receiptSourceAccountOptions as account (account.accountId)}
-            <option value={account.accountId}>{account.name}</option>
+            <option value={account.accountId}>{formatLocalizedAccountName(account, $_)}</option>
           {/each}
         </select>
       </div>

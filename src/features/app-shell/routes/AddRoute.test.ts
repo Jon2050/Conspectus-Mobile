@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 
 import AddRoute from './AddRoute.svelte';
+import { createLastUsedAccountsStore } from '../lastUsedAccountsStore';
 import type {
   AddTransferOptionsController,
   AddTransferOptionsState,
@@ -1067,5 +1068,94 @@ describe('AddRoute component', () => {
     expect(body).toContain('data-testid="add-transfer-offline-warning"');
     expect(body).toMatch(/data-testid="add-transfer-submit"[^>]*disabled/);
     expect(body).not.toMatch(/data-testid="add-transfer-name"[^>]*disabled/);
+  });
+
+  it('renders last-used quick-select buttons for valid manual accounts and omits missing ones', () => {
+    const lastUsedAccountsStore = createLastUsedAccountsStore({ storage: null });
+    lastUsedAccountsStore.recordForContext('ctx-1', {
+      manualFromAccountId: 1,
+      manualToAccountId: 40,
+    });
+    lastUsedAccountsStore.recordForContext('ctx-missing', {
+      manualFromAccountId: 999,
+      manualToAccountId: 888,
+    });
+
+    const controller = createMockOptionsController({
+      ...READY_OPTIONS_STATE,
+      fromAccountOptions: [
+        { accountId: 1, name: 'Primary Income', accountTypeId: 1 },
+        { accountId: 10, name: 'Checking', accountTypeId: 3 },
+      ],
+      toAccountOptions: [
+        { accountId: 2, name: 'Primary Spendings', accountTypeId: 2 },
+        { accountId: 40, name: 'Savings', accountTypeId: 3 },
+      ],
+    });
+
+    const validView = renderAddRoute({
+      controller,
+      lastUsedAccountsStore,
+      lastUsedContextKey: 'ctx-1',
+    }).body;
+
+    expect(validView).toContain('data-testid="add-transfer-from-last-used"');
+    expect(validView).toContain('EINNAHMEN');
+    expect(validView).toContain('data-testid="add-transfer-to-last-used"');
+    expect(validView).toContain('Savings');
+    expect(validView).toContain('Zuletzt:');
+
+    const missingView = renderAddRoute({
+      controller,
+      lastUsedAccountsStore,
+      lastUsedContextKey: 'ctx-missing',
+    }).body;
+
+    expect(missingView).not.toContain('data-testid="add-transfer-from-last-used"');
+    expect(missingView).not.toContain('data-testid="add-transfer-to-last-used"');
+  });
+
+  it('renders last-used quick-select button above receipt source account while keeping select unselected', () => {
+    const lastUsedAccountsStore = createLastUsedAccountsStore({ storage: null });
+    lastUsedAccountsStore.recordForContext('ctx-1', {
+      receiptSourceAccountId: 11,
+    });
+
+    const { body } = renderAddRoute({
+      controller: createMockOptionsController({
+        ...READY_OPTIONS_STATE,
+        fromAccountOptions: [
+          { accountId: 1, name: 'Primary Income', accountTypeId: 1 },
+          { accountId: 11, name: 'Checking', accountTypeId: 3 },
+        ],
+        toAccountOptions: [{ accountId: 2, name: 'Primary Spendings', accountTypeId: 2 }],
+      }),
+      receiptCaptureController: createMockReceiptCaptureController(),
+      receiptPreparationController: createMockReceiptPreparationController({
+        phase: 'waiting_for_source',
+        steps: [
+          { id: 'extraction', status: 'complete' },
+          { id: 'derivation', status: 'complete' },
+          { id: 'creation', status: 'pending' },
+        ],
+        sourceAccountId: null,
+        readyForCommit: null,
+        error: null,
+      }),
+      lastUsedAccountsStore,
+      lastUsedContextKey: 'ctx-1',
+    });
+
+    expect(body).toContain('data-testid="receipt-source-last-used"');
+    expect(body.indexOf('data-testid="receipt-source-last-used"')).toBeLessThan(
+      body.indexOf('id="receipt-source-account"'),
+    );
+    expect(body).toContain('Checking');
+    const selectHtml = body.match(
+      /<select[^>]*id="receipt-source-account"[^>]*>([\s\S]*?)<\/select>/u,
+    )?.[1];
+    expect(selectHtml).toBeDefined();
+    expect(selectHtml).not.toMatch(/<option[^>]*value="11"[^>]*selected/u);
+    expect(selectHtml).toMatch(/<option[^>]*value=""[^>]*>/u);
   });
 });

@@ -9,6 +9,7 @@ export {
   type AccountRecord,
   type BrowserDbRuntime,
   type BrowserDbRuntimeOpenOptions,
+  type CategoryGroupRecord,
   type CategoryRecord,
   type CreateTransferInput,
   type CreateTransferBatchResult,
@@ -33,6 +34,11 @@ export {
   createCategoryQueryService,
   type CategoryQueryService,
 } from './categoryQueryService';
+export {
+  appCategoryGroupQueryService,
+  createCategoryGroupQueryService,
+  type CategoryGroupQueryService,
+} from './categoryGroupQueryService';
 export {
   appTransferWriteService,
   createTransferWriteService,

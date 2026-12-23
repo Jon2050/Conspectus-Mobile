@@ -56,6 +56,12 @@ layout. Use `docs/CONTRIBUTING.md` for the contribution and delivery workflow.
   - Motion preferences (`prefers-reduced-motion: reduce`) must be respected (instant scroll and static
     highlight without CSS animation).
 
+## Visual and UI Change Verification
+
+- Whenever a task changes visual design, layout, or UI elements, capture screenshots of the rendered
+  application at the end of implementation, inspect them directly to verify layout, contrast,
+  behavior, and polish across mobile viewports, and show them to the user.
+
 ## Verification
 
 - Choose verification that matches the risk and surface area of the change, following

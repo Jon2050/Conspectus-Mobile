@@ -273,3 +273,49 @@
 .settings-screen__browser-item--file {
   border-left: 4px solid var(--positive);
 }
+
+.settings-screen__field {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.settings-screen__field-label {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.settings-screen__help {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.settings-screen__checkbox-group {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-screen__checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.1rem;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.settings-screen__checkbox-row input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}

@@ -1,11 +1,12 @@
 // Loads visible account rows from the DB query service and exposes route-ready view models.
 import { isDbRuntimeError, type AccountQueryService, type AccountRecord } from '@db';
-import { type AmountSemantic } from '@shared';
+import { deriveAmountSemantic, sumCents, type AmountSemantic } from '@shared';
 
 export type AccountsRouteOperation = 'loading' | 'ready' | 'empty' | 'error';
 
 export interface AccountsRouteError {
   readonly message: string;
+  readonly messageKey?: string;
   readonly cause?: unknown;
 }
 
@@ -16,9 +17,15 @@ export interface AccountsRouteAccount {
   readonly amountSemantic: AmountSemantic;
 }
 
+export interface AccountsTotalBalance {
+  readonly amountCents: number;
+  readonly amountSemantic: AmountSemantic;
+}
+
 export interface AccountsRouteState {
   readonly operation: AccountsRouteOperation;
   readonly accounts: readonly AccountsRouteAccount[];
+  readonly totalBalance: AccountsTotalBalance | null;
   readonly error: AccountsRouteError | null;
 }
 
@@ -33,6 +40,7 @@ export interface AccountsRouteController {
 const INITIAL_STATE: AccountsRouteState = {
   operation: 'loading',
   accounts: [],
+  totalBalance: null,
   error: null,
 };
 
@@ -53,19 +61,8 @@ const toAccountsRouteError = (error: unknown, fallbackMessage: string): Accounts
 const isDbRuntimeNotOpenError = (error: unknown): boolean =>
   isDbRuntimeError(error) && error.code === 'db_not_open';
 
-const deriveAmountSemantic = (amountCents: number): AmountSemantic => {
-  if (amountCents > 0) {
-    return 'positive';
-  }
-
-  if (amountCents < 0) {
-    return 'negative';
-  }
-
-  return 'neutral';
-};
 const toRouteAccount = (account: AccountRecord): AccountsRouteAccount => {
-  const semantic = deriveAmountSemantic(account.amountCents) as AmountSemantic;
+  const semantic = deriveAmountSemantic(account.amountCents);
   return {
     accountId: account.accountId,
     name: account.name,
@@ -112,6 +109,7 @@ export const createAccountsRouteController = (
       updateState({
         operation: 'loading',
         accounts: [],
+        totalBalance: null,
         error: null,
       });
 
@@ -119,6 +117,7 @@ export const createAccountsRouteController = (
         updateState({
           operation: 'error',
           accounts: [],
+          totalBalance: null,
           error: { message: syncErrorMessage },
         });
         return;
@@ -126,10 +125,24 @@ export const createAccountsRouteController = (
 
       try {
         const accounts = accountQueryService.listVisibleNonPrimaryAccounts().map(toRouteAccount);
+        if (accounts.length === 0) {
+          updateState({
+            operation: 'empty',
+            accounts: [],
+            totalBalance: null,
+            error: null,
+          });
+          return;
+        }
 
+        const totalCents = sumCents(accounts.map((account) => account.amountCents));
         updateState({
-          operation: accounts.length === 0 ? 'empty' : 'ready',
+          operation: 'ready',
           accounts,
+          totalBalance: {
+            amountCents: totalCents,
+            amountSemantic: deriveAmountSemantic(totalCents),
+          },
           error: null,
         });
       } catch (error) {
@@ -137,7 +150,22 @@ export const createAccountsRouteController = (
           updateState({
             operation: 'empty',
             accounts: [],
+            totalBalance: null,
             error: null,
+          });
+          return;
+        }
+
+        if (error instanceof RangeError) {
+          updateState({
+            operation: 'error',
+            accounts: [],
+            totalBalance: null,
+            error: {
+              message: 'Account balance total exceeds supported range.',
+              messageKey: 'accounts.totalOverflow',
+              cause: error,
+            },
           });
           return;
         }
@@ -145,6 +173,7 @@ export const createAccountsRouteController = (
         updateState({
           operation: 'error',
           accounts: [],
+          totalBalance: null,
           error: toAccountsRouteError(error, 'Failed to load visible non-primary accounts.'),
         });
       }

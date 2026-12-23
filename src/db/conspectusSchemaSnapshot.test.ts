@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createAccountQueryService,
   createBrowserDbRuntime,
+  createCategoryGroupQueryService,
   createCategoryQueryService,
   createTransferMonthQueryService,
 } from './index';
@@ -69,11 +70,13 @@ describe('Conspectus schema snapshot compatibility', () => {
 
       const accountQueryService = createAccountQueryService(runtime);
       const categoryQueryService = createCategoryQueryService(runtime);
+      const categoryGroupQueryService = createCategoryGroupQueryService(runtime);
       const transferQueryService = createTransferMonthQueryService(runtime);
 
       expect(accountQueryService.listVisibleNonPrimaryAccounts()).toEqual([]);
       expect(accountQueryService.listAllAccounts()).toEqual([]);
       expect(categoryQueryService.listAllCategories()).toEqual([]);
+      expect(categoryGroupQueryService.listCategoryGroups()).toEqual([]);
       expect(transferQueryService.listTransfersByMonth(TEST_MONTH_ANCHOR_EPOCH_DAY)).toEqual([]);
     } finally {
       runtime.close();

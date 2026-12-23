@@ -304,3 +304,102 @@
   cursor: pointer;
   padding-block: 0.35rem;
 }
+
+.add-transfer-form__label-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.add-transfer-form__last-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.add-transfer-form__last-used-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.add-transfer-form__last-used-button {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 26%, var(--border));
+  border-bottom-width: 2px;
+  border-bottom-color: color-mix(in srgb, var(--text-primary) 34%, var(--border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface-strong) 92%, #ffffff) 0%,
+    var(--surface) 100%
+  );
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.add-transfer-form__last-used-button::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.25rem -0.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-transfer-form__last-used-button:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--text-primary) 40%, var(--border));
+  }
+}
+
+.add-transfer-form__last-used-button:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.add-transfer-form__last-used-button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.add-transfer-form__last-used-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.add-transfer-form__last-used-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
