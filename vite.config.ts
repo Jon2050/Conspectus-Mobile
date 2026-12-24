@@ -8,6 +8,7 @@ import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 
 import {
+  DICTATE_TRANSFER_HASH,
   NEW_TRANSFER_HASH,
   RECEIPT_SCAN_HASH,
   SHARE_TARGET_FILE_FIELD,
@@ -131,9 +132,9 @@ export const loadBuildEnvironment = (
 export const createManifestShortcuts = (basePath: string) =>
   [
     { name: 'Bon scannen', icon: 'receipt', hash: RECEIPT_SCAN_HASH },
+    { name: 'Transfer diktieren', icon: 'dictate', hash: DICTATE_TRANSFER_HASH },
     { name: 'Neuer Transfer', icon: 'transfer', hash: NEW_TRANSFER_HASH },
-    { name: 'Schnellvorlage 1', icon: 'template', hash: '#/add?templateIndex=0' },
-    { name: 'Schnellvorlage 2', icon: 'template', hash: '#/add?templateIndex=1' },
+    { name: 'Schnellvorlage', icon: 'template', hash: '#/add?templateIndex=0' },
   ].map(({ name, icon, hash }) => ({
     name,
     url: `${basePath}${hash}`,

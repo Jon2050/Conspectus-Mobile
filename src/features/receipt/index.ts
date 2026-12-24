@@ -33,9 +33,11 @@ export {
   reconcileOpenRouterModelSelections,
   resolveTransferDerivationRules,
   toReadyOpenRouterReceiptConfiguration,
+  toStoredReadyDictationConfiguration,
   toStoredReadyOpenRouterReceiptConfiguration,
 } from './openRouterReceiptConfiguration';
 export type {
+  ReadyDictationConfiguration,
   ReadyOpenRouterReceiptConfiguration,
   StoredOpenRouterReceiptSettings,
 } from './openRouterReceiptConfiguration';

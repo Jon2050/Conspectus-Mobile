@@ -10,6 +10,7 @@
     "label": "Neuen Eintrag erfassen",
     "open": "Schnellauswahl für neue Einträge öffnen",
     "newTransfer": "Neuer Transfer",
+    "dictate": "Transfer diktieren",
     "scanReceipt": "Bon scannen",
     "templates": "Vorlagen"
   },
@@ -96,6 +97,52 @@
     "submit": "Transfer speichern",
     "saving": "Transfer wird gespeichert...",
     "close": "Schließen",
+    "dictation": {
+      "title": "Transfer diktieren",
+      "start": "Aufnahme starten",
+      "stop": "Aufnahme beenden und ausfüllen",
+      "example": "Zum Beispiel: „Kaffee und Kuchen beim Bäcker, 7,68 €, mit Karte bezahlt“",
+      "typeInstead": "Oder eintippen",
+      "type": "Transfer beschreiben",
+      "placeholder": "Gestern bei Rewe eingekauft, 43,20 € …",
+      "fill": "Formular ausfüllen",
+      "repeat": "Neu diktieren",
+      "editText": "Text ändern",
+      "missing": "Bitte noch ergänzen: {fields}",
+      "offline": "Du musst online sein, um einen Transfer zu diktieren.",
+      "phase": {
+        "idle": "Tippe zum Sprechen",
+        "starting": "Mikrofon wird gestartet …",
+        "recording": "Ich höre zu – zum Beenden tippen",
+        "transcribing": "Sprache wird erkannt …",
+        "filling": "Formular wird ausgefüllt …"
+      },
+      "setup": {
+        "configurationMissing": "Für das Diktat fehlen noch der OpenRouter-Schlüssel oder das Modell zum Ableiten der Transfers.",
+        "speechModelMissing": "Wähle ein Sprachmodell aus, um sprechen zu können. Eintippen geht schon jetzt.",
+        "recordingUnsupported": "Dieser Browser unterstützt keine Sprachaufnahme. Du kannst den Transfer eintippen.",
+        "openSettings": "Zu den Einstellungen"
+      },
+      "errors": {
+        "microphone_unsupported": "Dieser Browser unterstützt keine Sprachaufnahme. Du kannst den Transfer eintippen.",
+        "microphone_denied": "Der Zugriff auf das Mikrofon wurde nicht erlaubt. Gib ihn in den Browser- oder Systemeinstellungen frei oder tippe den Transfer ein.",
+        "microphone_unavailable": "Das Mikrofon ist nicht verfügbar. Prüfe, ob eine andere App es verwendet, oder tippe den Transfer ein.",
+        "recording_failed": "Die Aufnahme konnte nicht verarbeitet werden. Versuche es noch einmal.",
+        "no_speech": "Es war nichts zu verstehen. Versuche es noch einmal.",
+        "not_understood": "Daraus ließ sich kein Transfer ableiten. Nenne zum Beispiel Betrag und Zweck.",
+        "insufficient_credits": "Das verfügbare OpenRouter-Guthaben reicht nicht aus. Sprachmodelle verlangen mindestens 0,50 $, auch die kostenlosen. Prüfe Guthaben und Schlüssellimit oder tippe den Transfer ein.",
+        "transcription_model_unavailable": "Das gewählte Sprachmodell ist nicht mehr verfügbar. Wähle in den Einstellungen ein anderes.",
+        "model_unavailable": "Das gewählte Modell zum Ableiten der Transfers ist nicht mehr verfügbar. Wähle in den Einstellungen ein anderes.",
+        "auth_error": "OpenRouter hat den API-Schlüssel abgelehnt. Prüfe ihn in den Einstellungen.",
+        "rate_limited": "OpenRouter begrenzt derzeit die Anfragen. Warte kurz und versuche es noch einmal.",
+        "network_error": "OpenRouter ist nicht erreichbar. Prüfe die Verbindung und versuche es noch einmal.",
+        "timeout": "OpenRouter hat nicht rechtzeitig geantwortet. Versuche es noch einmal.",
+        "refusal": "Das Modell hat die Anfrage abgelehnt. Formuliere den Transfer anders.",
+        "provider_error": "Der Anbieter konnte die Anfrage nicht abschließen. Versuche es noch einmal.",
+        "invalid_response": "Das Modell hat eine unlesbare Antwort geliefert. Versuche es noch einmal.",
+        "over_limit": "Die Anfrage war zu lang. Fasse dich kürzer."
+      }
+    },
     "receipt": {
       "heading": "Kassenbon erfassen",
       "description": "Fotografiere einen Kassenbon, wähle ein Bild oder PDF aus oder füge es aus der Zwischenablage ein.",
@@ -313,8 +360,8 @@
       "unknown": "Unbekannt"
     },
     "openRouter": {
-      "heading": "Beleg-KI mit OpenRouter",
-      "description": "Verwende deinen eigenen OpenRouter-Schlüssel und wähle getrennte aktuelle Modelle zum Auslesen des Belegs und Erstellen der Transfers.",
+      "heading": "Bon-Scan und Diktat mit OpenRouter",
+      "description": "Verwende deinen eigenen OpenRouter-Schlüssel und wähle die Modelle zum Auslesen des Belegs, zum Erstellen der Transfers und für das Diktat.",
       "privacy": {
         "heading": "Datenschutz und wechselnde Verfügbarkeit",
         "localKey": "Dein API-Schlüssel wird nur in diesem Browser für das aktive Microsoft-Konto gespeichert. Ein im Browser gespeicherter Schlüssel ist für Personen oder schädliche Skripte mit Zugriff auf dieses Browserprofil erreichbar; er ist nicht wie ein serverseitiges Geheimnis geschützt.",
@@ -355,7 +402,11 @@
         "placeholder": "Kompatibles Modell wählen",
         "noVisionModels": "Derzeit ist kein kompatibles Modell mit Bildeingabe und Textausgabe verfügbar.",
         "noTransferModels": "Derzeit ist kein kompatibles Textmodell verfügbar.",
-        "filterHelp": "Die Auswahllisten enthalten kompatible Modelle mit den benötigten Bild- bzw. Textfähigkeiten aus deinem OpenRouter-Katalog."
+        "filterHelp": "Die Auswahllisten enthalten kompatible Modelle mit den benötigten Bild- bzw. Textfähigkeiten aus deinem OpenRouter-Katalog.",
+        "transcriptionLabel": "Sprachmodell für das Diktat",
+        "transcriptionHelp": "Wandelt gesprochene Sätze in Text um. Gezeigt werden schnelle Modelle bis 0,30 $ pro Stunde Audio, die im Test Deutsch zuverlässig verstanden haben; das empfohlene steht oben. Das Formular füllt danach das Modell zum Ableiten der Transfers.",
+        "noTranscriptionModels": "Derzeit ist kein passendes Sprachmodell verfügbar. Eine gespeicherte Auswahl bleibt erhalten, solange der Katalog nicht geladen werden kann.",
+        "free": "kostenlos"
       },
       "reasoning": {
         "none": "Aus",
@@ -367,7 +418,7 @@
         "max": "Max"
       },
       "prompt": {
-        "label": "Regeln zum Gruppieren der Bonpositionen",
+        "label": "Regeln für Kategorien und Bonpositionen",
         "help": "Passe hier nur die fachlichen Gruppen an. Jede Aufzählungszeile beschreibt eine Transfergruppe; jedes Paar eckiger Klammern steht für genau einen vollständigen Kategorienamen. Kommas innerhalb derselben Klammern gehören zum Kategorienamen.",
         "reset": "Auf aktuellen Standard zurücksetzen"
       },

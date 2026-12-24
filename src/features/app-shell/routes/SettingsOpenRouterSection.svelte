@@ -3,7 +3,11 @@
   import { onDestroy } from 'svelte';
   import { _ } from 'svelte-i18n';
 
-  import type { OpenRouterModelOption, OpenRouterReasoningEffort } from '@openrouter';
+  import type {
+    OpenRouterModelOption,
+    OpenRouterReasoningEffort,
+    OpenRouterTranscriptionModelOption,
+  } from '@openrouter';
 
   import type {
     SettingsOpenRouterController,
@@ -34,6 +38,10 @@
     controller.selectTransferModel((event.currentTarget as HTMLSelectElement).value);
   };
 
+  const handleTranscriptionModelChange = (event: Event): void => {
+    controller.selectTranscriptionModel((event.currentTarget as HTMLSelectElement).value);
+  };
+
   const handleVisionReasoningChange = (event: Event): void => {
     controller.selectVisionReasoningEffort(
       (event.currentTarget as HTMLSelectElement).value as OpenRouterReasoningEffort,
@@ -56,6 +64,9 @@
     }
     return `${model.name} ($${model.blendedCostPerMillion.toFixed(3)}/1M · AA ${Math.round(model.intelligenceIndex)})`;
   };
+
+  const formatTranscriptionModelLabel = (model: OpenRouterTranscriptionModelOption): string =>
+    `${model.name} (${model.pricePerHour === 0 ? $_('settings.openRouter.models.free') : `$${model.pricePerHour.toFixed(2)}/h`} · ~${model.typicalSeconds.toFixed(1)} s)`;
 
   const handleTransferRulesInput = (event: Event): void => {
     controller.setTransferRules((event.currentTarget as HTMLTextAreaElement).value);
@@ -287,6 +298,34 @@
       </select>
     </div>
   {/if}
+
+  <div class="openrouter-settings__field">
+    <label for="openrouter-transcription-model">
+      {$_('settings.openRouter.models.transcriptionLabel')}
+    </label>
+    <select
+      id="openrouter-transcription-model"
+      class="app-input"
+      data-testid="openrouter-transcription-model"
+      value={state.selectedTranscriptionModelId ?? ''}
+      disabled={!state.transcriptionModels?.length}
+      aria-describedby="openrouter-transcription-help"
+      on:change={handleTranscriptionModelChange}
+    >
+      <option value="">{$_('settings.openRouter.models.placeholder')}</option>
+      {#each state.transcriptionModels ?? [] as model (model.id)}
+        <option value={model.id}>{formatTranscriptionModelLabel(model)}</option>
+      {/each}
+    </select>
+    <p id="openrouter-transcription-help" class="openrouter-settings__help">
+      {$_('settings.openRouter.models.transcriptionHelp')}
+    </p>
+    {#if state.catalogStatus === 'ready' && !state.transcriptionModels?.length}
+      <p class="openrouter-settings__empty" role="status">
+        {$_('settings.openRouter.models.noTranscriptionModels')}
+      </p>
+    {/if}
+  </div>
 
   {#if state.catalogStatus === 'ready'}
     <div class="openrouter-settings__field" data-testid="openrouter-transfer-prompt-field">

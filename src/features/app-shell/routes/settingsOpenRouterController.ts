@@ -7,6 +7,7 @@ import {
   type OpenRouterModelCatalogClient,
   type OpenRouterModelOption,
   type OpenRouterReasoningEffort,
+  type OpenRouterTranscriptionModelOption,
 } from '@openrouter';
 
 import {
@@ -45,6 +46,9 @@ export interface SettingsOpenRouterState {
   readonly transferReasoningOptions: readonly OpenRouterReasoningEffort[];
   readonly selectedVisionReasoningEffort: OpenRouterReasoningEffort | null;
   readonly selectedTransferReasoningEffort: OpenRouterReasoningEffort | null;
+  /** Undefined when the speech catalog could not be loaded. */
+  readonly transcriptionModels?: readonly OpenRouterTranscriptionModelOption[] | undefined;
+  readonly selectedTranscriptionModelId: string | null;
   readonly transferRules: string;
   readonly transferRulesUseDefault: boolean;
   readonly configurationIsReady: boolean;
@@ -61,6 +65,7 @@ export interface SettingsOpenRouterController {
   deleteConfiguration(): void;
   selectVisionModel(modelId: string): void;
   selectTransferModel(modelId: string): void;
+  selectTranscriptionModel(modelId: string): void;
   selectVisionReasoningEffort(effort: OpenRouterReasoningEffort): void;
   selectTransferReasoningEffort(effort: OpenRouterReasoningEffort): void;
   setTransferRules(rules: string): void;
@@ -87,6 +92,7 @@ const INITIAL_STATE: SettingsOpenRouterState = {
   transferReasoningOptions: [],
   selectedVisionReasoningEffort: null,
   selectedTransferReasoningEffort: null,
+  selectedTranscriptionModelId: null,
   transferRules: DEFAULT_TRANSFER_DERIVATION_RULES.text,
   transferRulesUseDefault: true,
   configurationIsReady: false,
@@ -173,6 +179,8 @@ export const createSettingsOpenRouterController = (
       transferReasoningOptions: transferReasoning.options,
       selectedVisionReasoningEffort: visionReasoning.selected,
       selectedTransferReasoningEffort: transferReasoning.selected,
+      transcriptionModels: readyCatalog?.transcriptionModels,
+      selectedTranscriptionModelId: storedSettings?.transcriptionModelId ?? null,
       transferRules,
       transferRulesUseDefault:
         storedSettings === null || storedSettings.transferRulesOverride === null,
@@ -437,6 +445,13 @@ export const createSettingsOpenRouterController = (
       }
 
       persistReadyUpdate({ ...storedSettings, transferModelId: normalizedModelId });
+    },
+
+    selectTranscriptionModel(modelId): void {
+      if (storedSettings === null || validatedCatalog === null) {
+        return;
+      }
+      persistReadyUpdate({ ...storedSettings, transcriptionModelId: normalizeModelId(modelId) });
     },
 
     selectVisionReasoningEffort(effort): void {

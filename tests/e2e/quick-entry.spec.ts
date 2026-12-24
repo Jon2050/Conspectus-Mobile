@@ -179,11 +179,12 @@ test('supports context-menu opening and full keyboard control', async ({ page })
   const items = page.getByRole('menuitem');
   await expect(items).toHaveText([
     'Neuer Transfer',
+    'Transfer diktieren',
     'Bon scannen',
     /Wocheneinkauf\s*REWE · 42,50€/,
   ]);
   await page.keyboard.press('ArrowUp');
-  await expect(items.nth(2)).toBeFocused();
+  await expect(items.nth(3)).toBeFocused();
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowDown');
   await expect(items.nth(1)).toBeFocused();

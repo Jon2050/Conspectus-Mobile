@@ -10,6 +10,7 @@
     "label": "Create new entry",
     "open": "Open quick entry menu",
     "newTransfer": "New transfer",
+    "dictate": "Dictate transfer",
     "scanReceipt": "Scan receipt",
     "templates": "Templates"
   },
@@ -96,6 +97,52 @@
     "submit": "Save transfer",
     "saving": "Saving transfer...",
     "close": "Close",
+    "dictation": {
+      "title": "Dictate transfer",
+      "start": "Start recording",
+      "stop": "Stop recording and fill in",
+      "example": "For example: “Coffee and cake at the bakery, €7.68, paid by card”",
+      "typeInstead": "Or type it",
+      "type": "Describe the transfer",
+      "placeholder": "Groceries at Rewe yesterday, €43.20 …",
+      "fill": "Fill in the form",
+      "repeat": "Dictate again",
+      "editText": "Edit text",
+      "missing": "Please complete: {fields}",
+      "offline": "You must be online to dictate a transfer.",
+      "phase": {
+        "idle": "Tap to speak",
+        "starting": "Starting the microphone …",
+        "recording": "Listening – tap to finish",
+        "transcribing": "Recognizing speech …",
+        "filling": "Filling in the form …"
+      },
+      "setup": {
+        "configurationMissing": "Dictation still needs the OpenRouter key or the model for deriving transfers.",
+        "speechModelMissing": "Choose a speech model to speak. Typing already works.",
+        "recordingUnsupported": "This browser does not support voice recording. You can type the transfer.",
+        "openSettings": "Open settings"
+      },
+      "errors": {
+        "microphone_unsupported": "This browser does not support voice recording. You can type the transfer.",
+        "microphone_denied": "Microphone access was not allowed. Allow it in the browser or system settings, or type the transfer.",
+        "microphone_unavailable": "The microphone is unavailable. Check whether another app is using it, or type the transfer.",
+        "recording_failed": "The recording could not be processed. Please try again.",
+        "no_speech": "Nothing could be understood. Please try again.",
+        "not_understood": "No transfer could be derived from this. Mention the amount and purpose, for example.",
+        "insufficient_credits": "The available OpenRouter credit is too low. Speech models require at least $0.50, including the free ones. Check your credit and key limit, or type the transfer.",
+        "transcription_model_unavailable": "The selected speech model is no longer available. Choose another one in the settings.",
+        "model_unavailable": "The selected model for deriving transfers is no longer available. Choose another one in the settings.",
+        "auth_error": "OpenRouter rejected the API key. Check it in the settings.",
+        "rate_limited": "OpenRouter is currently limiting requests. Wait a moment and try again.",
+        "network_error": "OpenRouter is unreachable. Check the connection and try again.",
+        "timeout": "OpenRouter did not answer in time. Please try again.",
+        "refusal": "The model declined the request. Please rephrase the transfer.",
+        "provider_error": "The provider could not complete the request. Please try again.",
+        "invalid_response": "The model returned an unreadable answer. Please try again.",
+        "over_limit": "The request was too long. Please keep it shorter."
+      }
+    },
     "receipt": {
       "heading": "Capture receipt",
       "description": "Take a receipt photo, select an image or PDF, or paste it from the clipboard.",
@@ -313,8 +360,8 @@
       "unknown": "Unknown"
     },
     "openRouter": {
-      "heading": "Receipt AI with OpenRouter",
-      "description": "Use your own OpenRouter key and choose separate live models for receipt reading and transfer creation.",
+      "heading": "Receipt scan and dictation with OpenRouter",
+      "description": "Use your own OpenRouter key and choose the models for receipt reading, transfer creation and dictation.",
       "privacy": {
         "heading": "Privacy and changing availability",
         "localKey": "Your API key is stored only in this browser for the active Microsoft account. A browser-stored key is accessible to anyone or any malicious script with access to this browser profile; it is not protected like a server-held secret.",
@@ -355,7 +402,11 @@
         "placeholder": "Select a compatible model",
         "noVisionModels": "No compatible image-input and text-output model is currently available.",
         "noTransferModels": "No compatible text model is currently available.",
-        "filterHelp": "The lists contain compatible models with the required image or text capabilities from your OpenRouter catalog."
+        "filterHelp": "The lists contain compatible models with the required image or text capabilities from your OpenRouter catalog.",
+        "transcriptionLabel": "Speech model for dictation",
+        "transcriptionHelp": "Turns spoken sentences into text. The list shows fast models up to $0.30 per hour of audio that understood German reliably in our test, with the recommended one first. The model for deriving transfers then fills in the form.",
+        "noTranscriptionModels": "No suitable speech model is currently available. A saved selection is kept while the catalog cannot be loaded.",
+        "free": "free"
       },
       "reasoning": {
         "none": "Off",
@@ -367,7 +418,7 @@
         "max": "Max"
       },
       "prompt": {
-        "label": "Receipt-item grouping rules",
+        "label": "Rules for categories and receipt items",
         "help": "Edit only the business grouping rules here. Each bullet describes one transfer group; each pair of square brackets is exactly one complete category name. Commas inside the same brackets are part of that category name.",
         "reset": "Reset to current default"
       },

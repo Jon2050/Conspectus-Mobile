@@ -1,9 +1,10 @@
 // Orchestrates one abortable two-stage receipt analysis without persisting provider inputs or results.
 import {
-  OpenRouterChatCompletionError,
+  OpenRouterRequestError,
   openRouterChatCompletionClient,
   type OpenRouterChatCompletionClient,
 } from '@openrouter';
+import { bytesToBase64 } from '@shared';
 
 import {
   parseReceiptExtractionResponse,
@@ -80,16 +81,6 @@ const createAbortError = (): DOMException =>
 const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError';
 
-const toBase64 = (bytes: Uint8Array): string => {
-  const chunkSize = 0x8000;
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    const chunk = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
-    binary += String.fromCharCode(...chunk);
-  }
-  return btoa(binary);
-};
-
 const reviewSeed = (
   extraction: ReceiptExtractionResult,
   derivation?: ReturnType<typeof parseReceiptTransferDerivationResponse>,
@@ -138,7 +129,7 @@ const recoverReviewSeed = (
 };
 
 const toCompletionAnalysisError = (
-  error: OpenRouterChatCompletionError,
+  error: OpenRouterRequestError,
   stage: ReceiptAnalysisStage,
 ): ReceiptAnalysisError => {
   const codeByProviderCode = {
@@ -160,7 +151,7 @@ const toAnalysisError = (error: unknown, stage: ReceiptAnalysisStage): ReceiptAn
   if (error instanceof ReceiptAnalysisError) {
     return error;
   }
-  if (error instanceof OpenRouterChatCompletionError) {
+  if (error instanceof OpenRouterRequestError) {
     return toCompletionAnalysisError(error, stage);
   }
   return new ReceiptAnalysisError('invalid_response', stage);
@@ -256,7 +247,7 @@ export const createReceiptAnalysisController = (
               reasoning: input.configuration.visionReasoning,
               messages: receiptExtractionMessages(
                 input.configuration.extractionPrompt.text,
-                toBase64(input.image.bytes),
+                bytesToBase64(input.image.bytes),
               ),
             },
             abortController.signal,

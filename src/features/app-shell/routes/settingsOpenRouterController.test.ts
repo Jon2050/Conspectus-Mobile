@@ -85,6 +85,32 @@ describe('createSettingsOpenRouterController', () => {
     restarted.dispose();
   });
 
+  it('stores and clears the speech model independently of the receipt models', async () => {
+    const store = createStore();
+    store.write('one', storedSettings());
+    const speechModel = { id: 'speech', name: 'Speech', pricePerHour: 0.1, typicalSeconds: 0.6 };
+    const controller = createSettingsOpenRouterController({
+      settingsStore: store,
+      catalogClient: createClient(async () => ({
+        ...compatibleCatalog(),
+        transcriptionModels: [speechModel],
+      })),
+    });
+    await controller.activateAccount('one');
+    expect(controller.getState().transcriptionModels).toEqual([speechModel]);
+
+    controller.selectTranscriptionModel('speech');
+    expect(controller.getState().selectedTranscriptionModelId).toBe('speech');
+    expect(store.read('one')?.transcriptionModelId).toBe('speech');
+
+    controller.selectTranscriptionModel('');
+    expect(controller.getState()).toMatchObject({
+      selectedTranscriptionModelId: null,
+      selectedTransferModelId: 'shared-model',
+    });
+    controller.dispose();
+  });
+
   it('stores a benchmark-filtered paid model and lets the user pick among the lowest 3 reasoning levels', async () => {
     const store = createStore();
     const load = vi.fn().mockResolvedValue(

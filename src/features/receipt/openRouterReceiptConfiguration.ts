@@ -27,6 +27,7 @@ export interface StoredOpenRouterReceiptSettings {
   readonly visionModelId: string | null;
   readonly transferModelId: string | null;
   readonly transferRulesOverride: string | null;
+  readonly transcriptionModelId?: string | null;
 }
 
 export interface ReadyOpenRouterReceiptConfiguration {
@@ -37,6 +38,16 @@ export interface ReadyOpenRouterReceiptConfiguration {
   readonly transferModelId: string;
   readonly extractionPrompt: typeof RECEIPT_EXTRACTION_SYSTEM_PROMPT;
   readonly transferPrompt: typeof TRANSFER_DERIVATION_SYSTEM_PROMPT;
+  readonly transferRules: string;
+}
+
+/** Dictation shares the key, transfer model and category rules with receipts, but needs no vision model. */
+export interface ReadyDictationConfiguration {
+  readonly apiKey: string;
+  /** Null allows typed input only. */
+  readonly transcriptionModelId: string | null;
+  readonly transferModelId: string;
+  readonly transferReasoning?: OpenRouterReasoningConfiguration | undefined;
   readonly transferRules: string;
 }
 
@@ -113,6 +124,11 @@ export const reconcileOpenRouterModelSelections = (
       ? settings.transferReasoning
       : undefined;
 
+  // Without a loaded speech catalog the saved selection is not disproved.
+  if (catalog.transcriptionModels?.every((model) => model.id !== settings.transcriptionModelId)) {
+    delete base.transcriptionModelId;
+  }
+
   return {
     ...base,
     visionModelId: vision?.id ?? (preserveVision ? settings.visionModelId : null),
@@ -165,6 +181,22 @@ export const toStoredReadyOpenRouterReceiptConfiguration = (
     transferRules,
   };
 };
+
+export const toStoredReadyDictationConfiguration = (
+  settings: StoredOpenRouterReceiptSettings,
+): ReadyDictationConfiguration | null =>
+  settings.transferModelId === null
+    ? null
+    : {
+        apiKey: settings.apiKey,
+        transcriptionModelId: settings.transcriptionModelId ?? null,
+        transferModelId: settings.transferModelId,
+        transferReasoning: resolveStoredReasoning(
+          settings.transferReasoning,
+          settings.transferModelId,
+        ),
+        transferRules: resolveTransferDerivationRules(settings),
+      };
 
 export const toReadyOpenRouterReceiptConfiguration = (
   settings: StoredOpenRouterReceiptSettings,

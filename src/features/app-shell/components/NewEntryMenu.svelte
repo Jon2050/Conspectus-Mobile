@@ -11,6 +11,7 @@
     anchorElement,
     templates,
     onNewTransfer,
+    onDictate,
     onScanReceipt,
     onSelectTemplate,
   }: {
@@ -20,6 +21,7 @@
     anchorElement: HTMLElement | null;
     templates: readonly ManualTransferTemplate[];
     onNewTransfer: () => void;
+    onDictate: () => void;
     onScanReceipt: () => void;
     onSelectTemplate: (templateId: string) => void;
   } = $props();
@@ -128,6 +130,16 @@
     >
       <span class="new-entry-menu__icon"><ActionIcon name="plus" /></span>
       <span class="new-entry-menu__name">{$_('newEntryMenu.newTransfer')}</span>
+    </button>
+    <button
+      type="button"
+      role="menuitem"
+      class="new-entry-menu__item"
+      data-testid="new-entry-dictate"
+      onclick={() => select(onDictate)}
+    >
+      <span class="new-entry-menu__icon"><ActionIcon name="microphone" /></span>
+      <span class="new-entry-menu__name">{$_('newEntryMenu.dictate')}</span>
     </button>
     <button
       type="button"

@@ -48,7 +48,9 @@ const isStoredSettings = (value: unknown): value is StoredOpenRouterReceiptSetti
   value.apiKey.trim().length > 0 &&
   isNullableNonEmptyString(value.visionModelId) &&
   isNullableNonEmptyString(value.transferModelId) &&
-  (value.transferRulesOverride === null || typeof value.transferRulesOverride === 'string');
+  (value.transferRulesOverride === null || typeof value.transferRulesOverride === 'string') &&
+  (value.transcriptionModelId === undefined ||
+    isNullableNonEmptyString(value.transcriptionModelId));
 
 // Metadata is optional: legacy or damaged capabilities must not discard otherwise valid settings.
 const readReasoning = (

@@ -28,6 +28,7 @@
     DEFAULT_TRANSFER_DERIVATION_RULES,
   } from '../../receipt';
   import type {
+    ReadyDictationConfiguration,
     ReceiptAnalysisController,
     ReceiptAnalysisState,
     ReceiptCaptureController,
@@ -40,6 +41,8 @@
   } from '../../receipt';
   import { presentOperationFailure } from '../failurePresentation';
   import BottomSheet from '../components/BottomSheet.svelte';
+  import DictatedTextCard from './DictatedTextCard.svelte';
+  import DictationPanel from './DictationPanel.svelte';
   import ManualTransferForm from './ManualTransferForm.svelte';
   import ReceiptCapturePanel from './ReceiptCapturePanel.svelte';
   import type { ReceiptReviewDraft } from '../../receipt/receiptReviewDraft';
@@ -99,6 +102,7 @@
   export let canOpenPanel = true;
   export let canCreateTransfer = true;
   export let resolveReceiptRules: () => string | null = () => null;
+  export let resolveDictationConfiguration: () => ReadyDictationConfiguration | null = () => null;
   export let receiptCaptureController: ReceiptCaptureController | null = null;
   export let receiptAnalysisController: ReceiptAnalysisController | null = null;
   export let receiptPreparationController: ReceiptTransferPreparationController =
@@ -132,6 +136,9 @@
     | SharedReceiptErrorCode
     | null = null;
   let receiptLaunch: { preselectLastAccount: boolean; opensCamera: boolean } | null = null;
+  /** Set while the dictation view replaces the form; a new object restarts it. */
+  let dictation: { readonly initialText: string } | null = null;
+  let dictatedText: string | null = null;
   let lastConsumedEntry: AddRouteRequest | File | null = null;
   let requestNotice: 'blocked' | 'templateMissing' | 'referencesUnavailable' | null = null;
   let optionsState: AddTransferOptionsState = controller.getState();
@@ -305,6 +312,15 @@
     optionsState.operation !== 'ready';
   $: receiptCaptureIsDisabled = !canCreateTransfer || receiptFileSelectionIsDisabled;
 
+  $: missingDictatedFields =
+    dictatedText === null
+      ? []
+      : getInvalidAddTransferFields(
+          fields,
+          optionsState.fromAccountOptions,
+          optionsState.toAccountOptions,
+        );
+
   let validationErrors: string[] = [];
   const clearValidation = (): void => {
     if (validationErrors.length > 0) {
@@ -412,12 +428,25 @@
   };
 
   const handlePaste = (event: ClipboardEvent): void => {
-    if (receiptWorkflowIsActive || receiptCaptureIsDisabled) return;
+    if (dictation !== null || receiptWorkflowIsActive || receiptCaptureIsDisabled) return;
     const file = findReceiptFile(event.clipboardData?.files ?? []);
     if (file === null) return;
     event.preventDefault();
     event.stopPropagation();
     startReceiptCapture(file);
+  };
+
+  const openDictation = (initialText = ''): void => {
+    clearValidation();
+    receiptLaunch = null;
+    dictation = { initialText };
+  };
+
+  const handleDictationFilled = (dictated: AddTransferFormFields, text: string): void => {
+    fields = dictated;
+    dictatedText = text;
+    dictation = null;
+    void scrollFormToTop();
   };
 
   const applyManualRequest = ({ template, prefill }: AddManualRequest): void => {
@@ -495,7 +524,10 @@
       receiptPreparationController.reset();
       receiptSetupError = null;
       receiptInputErrorCode = null;
+      dictation = null;
+      dictatedText = null;
       if (nextRequest.mode === 'receipt') void applyReceiptRequest(nextRequest);
+      else if (nextRequest.mode === 'dictate') openDictation();
       else applyManualRequest(nextRequest);
     }
     onRequestConsumed();
@@ -725,6 +757,8 @@
     }
 
     clearFieldHighlights(formElement);
+    dictation = null;
+    dictatedText = null;
     receiptCaptureController?.cancel();
     receiptPreparationController.reset();
     if (receiptCommitController.getState().phase === 'saved') {
@@ -855,7 +889,13 @@
       showCloseButton={false}
       canClose={!isSubmitting && !saveIsBusy && !receiptCommitIsBusy}
       closeLabel={$_('addTransfer.close')}
-      title={$_(receiptLaunch === null ? 'addTransfer.title' : 'addTransfer.receipt.launch.title')}
+      title={$_(
+        dictation !== null
+          ? 'addTransfer.dictation.title'
+          : receiptLaunch === null
+            ? 'addTransfer.title'
+            : 'addTransfer.receipt.launch.title',
+      )}
       onClose={handleClose}
     >
       <form
@@ -887,29 +927,71 @@
           </p>
         {/if}
 
-        <ReceiptCapturePanel
-          launch={receiptLaunch}
-          {pasteReceipt}
-          {receiptCaptureIsDisabled}
-          {receiptFileSelectionIsDisabled}
-          {receiptWorkflowIsActive}
-          {receiptPreparationState}
-          {receiptCaptureController}
-          {displayedReceiptSteps}
-          {receiptSourceAccountOptions}
-          {handleReceiptFileChange}
-          {handleReceiptFileCancel}
-          {openReceiptCapture}
-          {handleReceiptSourceAccountChange}
-          receiptCategoryOptions={optionsState.categoryOptions}
-          reviewIsDisabled={submitIsDisabled || receiptCaptureIsBusy}
-          sourceIsDisabled={sourceAccountIsDisabled || receiptCommitIsBusy || isOffline}
-          {handleReceiptDraftChange}
-          lastUsedSourceAccount={lastUsedReceiptSourceAccount}
-          onSelectLastUsedSourceAccount={handleSelectLastUsedReceiptSourceAccount}
-        />
+        {#if dictation !== null}
+          {#key dictation}
+            <DictationPanel
+              resolveConfiguration={resolveDictationConfiguration}
+              {optionsState}
+              {isOffline}
+              initialText={dictation.initialText}
+              onFilled={handleDictationFilled}
+            />
+          {/key}
+        {:else if dictatedText !== null}
+          <DictatedTextCard
+            text={dictatedText}
+            missingFields={missingDictatedFields}
+            disabled={controlsAreDisabled}
+            onEdit={() => openDictation(dictatedText ?? '')}
+            onRepeat={() => openDictation()}
+          />
+        {:else}
+          <ReceiptCapturePanel
+            launch={receiptLaunch}
+            {pasteReceipt}
+            openDictation={() => openDictation()}
+            {receiptCaptureIsDisabled}
+            {receiptFileSelectionIsDisabled}
+            {receiptWorkflowIsActive}
+            {receiptPreparationState}
+            {receiptCaptureController}
+            {displayedReceiptSteps}
+            {receiptSourceAccountOptions}
+            {handleReceiptFileChange}
+            {handleReceiptFileCancel}
+            {openReceiptCapture}
+            {handleReceiptSourceAccountChange}
+            receiptCategoryOptions={optionsState.categoryOptions}
+            reviewIsDisabled={submitIsDisabled || receiptCaptureIsBusy}
+            sourceIsDisabled={sourceAccountIsDisabled || receiptCommitIsBusy || isOffline}
+            {handleReceiptDraftChange}
+            lastUsedSourceAccount={lastUsedReceiptSourceAccount}
+            onSelectLastUsedSourceAccount={handleSelectLastUsedReceiptSourceAccount}
+          />
+        {/if}
 
-        {#if receiptLaunch !== null && !receiptWorkflowIsActive}
+        {#if dictation !== null}
+          <div class="add-transfer-form__actions">
+            <button
+              type="button"
+              class="app-button app-button--secondary add-transfer-form__action"
+              data-testid="add-transfer-close"
+              on:click={handleClose}
+            >
+              {$_('addTransfer.close')}
+            </button>
+            <button
+              type="button"
+              class="app-button app-button--secondary add-transfer-form__action"
+              data-testid="dictation-manual"
+              on:click={() => {
+                dictation = null;
+              }}
+            >
+              {$_('addTransfer.receipt.launch.manual')}
+            </button>
+          </div>
+        {:else if receiptLaunch !== null && !receiptWorkflowIsActive}
           <div class="add-transfer-form__actions">
             <button
               type="button"
@@ -943,7 +1025,10 @@
             lastUsedToAccount={lastUsedManualToAccount}
           />
 
-          <div class="add-transfer-form__actions">
+          <div
+            class="add-transfer-form__actions"
+            class:add-transfer-form__actions--sticky={dictatedText !== null}
+          >
             <button
               type="button"
               class="app-button app-button--secondary add-transfer-form__action"

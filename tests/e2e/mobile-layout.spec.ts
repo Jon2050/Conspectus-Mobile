@@ -5,6 +5,7 @@ import {
   expandSettingsSections,
   installReadyAddTransferTestDb,
 } from './support/app-test-harness';
+import { installSpeechCatalogRoute } from './support/receipt-test-harness';
 
 test.use({ locale: 'de-DE' });
 
@@ -39,6 +40,7 @@ for (const width of [320, 390, 430]) {
   }) => {
     await page.setViewportSize({ width, height: 844 });
     await installReadyAddTransferTestDb(page);
+    await installSpeechCatalogRoute(page);
     await page.route('https://openrouter.ai/api/v1/models/user', (route) =>
       route.fulfill({
         json: {

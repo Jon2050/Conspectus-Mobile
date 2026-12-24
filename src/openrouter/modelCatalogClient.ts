@@ -1,14 +1,17 @@
 import { withRequestDeadline } from '@shared';
-// Fetches OpenRouter's account-filtered catalog and intelligence benchmarks without exposing keys.
+// Fetches OpenRouter's account-filtered text, vision and speech catalogs plus intelligence benchmarks.
 import {
   OpenRouterCatalogResponseError,
   parseOpenRouterCompatibleModelCatalog,
   type OpenRouterCompatibleModelCatalog,
 } from './modelCatalog';
+import { parseOpenRouterTranscriptionModels } from './transcriptionModels';
 
 export const OPENROUTER_USER_MODELS_URL = 'https://openrouter.ai/api/v1/models/user';
 export const OPENROUTER_INTELLIGENCE_BENCHMARKS_URL =
   'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence';
+
+export const OPENROUTER_TRANSCRIPTION_MODELS_URL = `${OPENROUTER_USER_MODELS_URL}?output_modalities=transcription`;
 
 export type OpenRouterCatalogErrorCode =
   | 'invalid_key'
@@ -45,9 +48,16 @@ const isAbortError = (error: unknown, signal: AbortSignal | undefined): boolean 
     error instanceof DOMException &&
     error.name === 'AbortError');
 
-const parseCatalog = (payload: unknown, benchmarks: unknown): OpenRouterCompatibleModelCatalog => {
+const parseCatalog = (
+  payload: unknown,
+  { benchmarks, transcription }: { benchmarks?: unknown; transcription?: unknown },
+): OpenRouterCompatibleModelCatalog => {
   try {
-    return parseOpenRouterCompatibleModelCatalog(payload, benchmarks);
+    const transcriptionModels = parseOpenRouterTranscriptionModels(transcription);
+    return {
+      ...parseOpenRouterCompatibleModelCatalog(payload, benchmarks),
+      ...(transcriptionModels === undefined ? {} : { transcriptionModels }),
+    };
   } catch (error) {
     if (error instanceof OpenRouterCatalogResponseError) {
       throw new OpenRouterCatalogError('invalid_response', 200);
@@ -69,6 +79,8 @@ export const createOpenRouterModelCatalogClient = (
       }
 
       let catalogPayload: { readonly value: unknown } | undefined;
+      // Both extras only refine the catalog, so their failure or delay never blocks it.
+      const extras: { benchmarks?: unknown; transcription?: unknown } = {};
       try {
         return await withRequestDeadline(
           async (requestSignal) => {
@@ -115,13 +127,21 @@ export const createOpenRouterModelCatalogClient = (
             };
 
             try {
-              const benchmarksPromise = loadJson(OPENROUTER_INTELLIGENCE_BENCHMARKS_URL).catch(
-                () => undefined,
-              );
+              const loadExtra = async (key: keyof typeof extras, url: string): Promise<void> => {
+                try {
+                  extras[key] = await loadJson(url);
+                } catch {
+                  // The parsed catalog reports the missing part itself.
+                }
+              };
+              const pendingExtras = Promise.all([
+                loadExtra('benchmarks', OPENROUTER_INTELLIGENCE_BENCHMARKS_URL),
+                loadExtra('transcription', OPENROUTER_TRANSCRIPTION_MODELS_URL),
+              ]);
               const payload = await loadJson(OPENROUTER_USER_MODELS_URL);
               catalogPayload = { value: payload };
-              const benchmarks = await benchmarksPromise;
-              return parseCatalog(payload, benchmarks);
+              await pendingExtras;
+              return parseCatalog(payload, extras);
             } finally {
               requestSignal.removeEventListener('abort', abortPending);
               pending.abort();
@@ -134,7 +154,7 @@ export const createOpenRouterModelCatalogClient = (
         if (signal?.aborted) throw new OpenRouterCatalogError('aborted');
         if (error instanceof DOMException && error.name === 'TimeoutError') {
           if (catalogPayload !== undefined) {
-            return parseCatalog(catalogPayload.value, undefined);
+            return parseCatalog(catalogPayload.value, extras);
           }
           throw new OpenRouterCatalogError('timeout');
         }

@@ -20,6 +20,7 @@
   let {
     launch = null,
     pasteReceipt,
+    openDictation,
     receiptCaptureIsDisabled,
     receiptFileSelectionIsDisabled,
     receiptWorkflowIsActive,
@@ -41,6 +42,7 @@
     /** Set when a shortcut requested the receipt workflow instead of the manual form. */
     launch?: { readonly preselectLastAccount: boolean; readonly opensCamera: boolean } | null;
     pasteReceipt: () => Promise<void>;
+    openDictation: () => void;
     receiptCaptureIsDisabled: boolean;
     receiptFileSelectionIsDisabled: boolean;
     receiptWorkflowIsActive: boolean;
@@ -208,6 +210,16 @@
         {$_('addTransfer.receipt.action')}
       </button>
       {@render clipboardButton()}
+      <button
+        type="button"
+        class="app-button app-button--secondary receipt-capture-actions__icon-button"
+        data-testid="add-transfer-dictate"
+        aria-label={$_('newEntryMenu.dictate')}
+        title={$_('newEntryMenu.dictate')}
+        onclick={openDictation}
+      >
+        <ActionIcon name="microphone" />
+      </button>
     </div>
     {#if useAndroidSourceMenu}
       <div

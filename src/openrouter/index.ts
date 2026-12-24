@@ -3,13 +3,11 @@ export {
   OPENROUTER_CHAT_COMPLETIONS_URL,
   OPENROUTER_CHAT_COMPLETION_MAX_RESPONSE_CHARACTERS,
   OPENROUTER_CHAT_COMPLETION_TIMEOUT_MS,
-  OpenRouterChatCompletionError,
   createOpenRouterChatCompletionClient,
   openRouterChatCompletionClient,
 } from './chatCompletionClient';
 export type {
   OpenRouterChatCompletionClient,
-  OpenRouterChatCompletionErrorCode,
   OpenRouterChatCompletionRequest,
   OpenRouterChatContent,
   OpenRouterChatJpegContent,
@@ -17,6 +15,14 @@ export type {
   OpenRouterChatMessageRole,
   OpenRouterChatTextContent,
 } from './chatCompletionClient';
+export { OpenRouterRequestError } from './openRouterRequest';
+export type { OpenRouterRequestErrorCode } from './openRouterRequest';
+export {
+  createOpenRouterTranscriptionClient,
+  openRouterTranscriptionClient,
+} from './transcriptionClient';
+export type { OpenRouterTranscriptionClient } from './transcriptionClient';
+export type { OpenRouterTranscriptionModelOption } from './transcriptionModels';
 export {
   OPENROUTER_INTELLIGENCE_BENCHMARKS_URL,
   OPENROUTER_USER_MODELS_URL,
