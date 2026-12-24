@@ -39,13 +39,18 @@ const resolveStartupErrorMessage = (error: unknown): string => {
 let app: ReturnType<typeof mount> | undefined;
 
 try {
-  syncRootDocumentLanguage();
-  loadRuntimeEnv();
-  registerServiceWorkerUpdates(registerSW);
+  // The production host cannot send `frame-ancestors`, so a framed document never starts the app.
+  if (window.self === window.top) {
+    syncRootDocumentLanguage();
+    loadRuntimeEnv();
+    registerServiceWorkerUpdates(registerSW);
 
-  app = mount(App, {
-    target: appRoot,
-  });
+    app = mount(App, {
+      target: appRoot,
+    });
+  } else {
+    console.error('Conspectus Mobile does not run inside a frame.');
+  }
 } catch (error) {
   console.error('App startup failed.', error);
   renderStartupError(resolveStartupErrorMessage(error));

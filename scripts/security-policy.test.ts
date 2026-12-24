@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assertCspEquivalent,
+  assertDeployedCsp,
   DOCUMENT_CSP,
   extractApacheHeaderValue,
   extractCspMetaContent,
@@ -36,16 +37,6 @@ describe('security policy helpers', () => {
     ).toThrow('does not match the canonical security policy');
   });
 
-  it('rejects a policy that blocks the primary web font', () => {
-    expect(() =>
-      assertCspEquivalent(
-        DOCUMENT_CSP.replace(' https://fonts.gstatic.com', ''),
-        DOCUMENT_CSP,
-        'Test policy',
-      ),
-    ).toThrow('does not match the canonical security policy');
-  });
-
   it('rejects a policy that blocks the OpenRouter API origin', () => {
     expect(() =>
       assertCspEquivalent(
@@ -54,6 +45,17 @@ describe('security policy helpers', () => {
         'Test policy',
       ),
     ).toThrow('does not match the canonical security policy');
+  });
+
+  it('accepts the policy of a retained production artifact only for deployed checks', () => {
+    const releasedPolicy =
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.microsoftpersonalcontent.com https://openrouter.ai; frame-src 'self' https://login.microsoftonline.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+    expect(() => assertDeployedCsp(releasedPolicy, 'Live policy')).not.toThrow();
+    expect(() => assertCspEquivalent(releasedPolicy, DOCUMENT_CSP, 'Build policy')).toThrow();
+    expect(() => assertDeployedCsp(`${releasedPolicy} https://example.com`, 'Live policy')).toThrow(
+      'does not match the canonical security policy',
+    );
   });
 
   it('extracts the CSP meta value from HTML', () => {

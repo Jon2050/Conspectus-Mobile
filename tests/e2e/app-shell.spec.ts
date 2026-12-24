@@ -66,6 +66,29 @@ test('shows startup configuration error when required runtime env is missing', a
   await expect(page.getByTestId('app-shell')).toHaveCount(0);
 });
 
+test('does not start inside a frame when the host sends no security headers', async ({ page }) => {
+  await page.route('**/framing-page', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<iframe src="${appPath()}"></iframe>`,
+    }),
+  );
+  await page.route(`**${appPath()}`, async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers['content-security-policy'];
+    await route.fulfill({ response, headers });
+  });
+  const refusal = page.waitForEvent('console', (message) =>
+    message.text().includes('does not run inside a frame'),
+  );
+
+  await page.goto('/framing-page');
+  await refusal;
+
+  await expect(page.frameLocator('iframe').locator('#app')).toBeEmpty();
+});
+
 test('loads a mobile app shell and navigates primary routes', async ({ page }) => {
   await page.goto(appPath('#/accounts'));
 
@@ -1961,6 +1984,57 @@ test('falls back safely on invalid hash routes', async ({ page }) => {
   expect(initialResponse?.status()).toBe(200);
   await expect(page.getByTestId('app-shell')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Accounts' })).toBeVisible();
+});
+
+test('centers the home-screen icon artwork inside every platform mask', async ({ page }) => {
+  await page.goto(appPath());
+
+  for (const { src, purpose } of [
+    ...REQUIRED_MANIFEST_ICONS,
+    { src: 'icons/moneysack180x180.png', purpose: 'any' },
+  ]) {
+    const artwork = await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const size = image.naturalWidth;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, size, size);
+
+      let [left, top, right, bottom, radius] = [size, size, 0, 0, 0];
+      let opaque = true;
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const offset = (y * size + x) * 4;
+          opaque &&= data[offset + 3] === 255;
+          // The corner pixel is the background; the tolerance skips the soft artwork shadow.
+          if ([0, 1, 2].some((c) => Math.abs(data[offset + c]! - data[c]!) > 40)) {
+            left = Math.min(left, x);
+            right = Math.max(right, x + 1);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y + 1);
+            radius = Math.max(radius, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2));
+          }
+        }
+      }
+      return {
+        opaque,
+        centerX: (left + right) / 2 / size,
+        centerY: (top + bottom) / 2 / size,
+        radius: radius / size,
+      };
+    }, appPath(src));
+
+    // iOS paints transparent pixels black.
+    expect(artwork.opaque, src).toBe(true);
+    expect(Math.abs(artwork.centerX - 0.5), src).toBeLessThan(0.01);
+    expect(Math.abs(artwork.centerY - 0.5), src).toBeLessThan(0.01);
+    // Launchers may crop maskable icons to a circle with a radius of 40% of the icon size.
+    expect(artwork.radius, src).toBeLessThan(purpose === 'maskable' ? 0.4 : 0.45);
+  }
 });
 
 test('@smoke exposes manifest and registers service worker', async ({ context, page }) => {

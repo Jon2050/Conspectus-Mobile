@@ -618,6 +618,8 @@ listed below.
 - The deployment CSP permits OpenRouter only as an explicit `connect-src`; catalog requests use
   `cache: no-store`, omit browser credentials, reject redirects, and never expose provider response
   bodies as user-facing errors.
+- The app does not start inside a frame, because the production host cannot send `frame-ancestors`.
+  The policy contract is documented in [`CI-CD-Pipelines.md`](CI-CD-Pipelines.md#security-policy).
 - SQL values are parameterized and database mutations are transactional.
 - Dependency advisories, CSP behavior, build output, and deployment identity are checked in CI and
   deployment workflows.
