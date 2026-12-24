@@ -95,16 +95,12 @@ automatic full application test run. Never report a check as passing unless it w
 - Write a concise, imperative commit summary that describes the delivered result.
 - Include the issue identifier in the summary when the work belongs to an issue, for example
   `feat: [M5-07] add localized formatting`.
-- Every commit message must include an `Agent:` trailer. The commit hook enforces this for human and
-  agent-authored commits alike. Use `Agent: None` when no coding agent contributed.
 - Keep commits scoped and do not hide unrelated changes in the same commit.
 
 Example:
 
 ```text
 docs: add durable contribution workflow
-
-Agent: Codex
 ```
 
 ## Pull requests and review
