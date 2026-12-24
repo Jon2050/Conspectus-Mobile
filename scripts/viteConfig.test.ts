@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PWA_REGISTER_TYPE,
   createBuildInfo,
+  createManifestShortcuts,
   verifyReleaseVersion,
   loadBuildEnvironment,
   resolveBasePath,
@@ -90,6 +91,22 @@ describe('released version floor', () => {
 describe('PWA update strategy', () => {
   it('requires user confirmation before activating a waiting service worker', () => {
     expect(PWA_REGISTER_TYPE).toBe('prompt');
+  });
+});
+
+describe('manifest shortcuts', () => {
+  it('keeps every entry inside the deployed scope, starting with the receipt scan', () => {
+    const shortcuts = createManifestShortcuts('/previews/test/');
+
+    expect(shortcuts.map(({ name, url }) => [name, url])).toEqual([
+      ['Bon scannen', '/previews/test/#/add?mode=receipt&preselectLast=1'],
+      ['Neuer Transfer', '/previews/test/#/add?mode=manual'],
+      ['Schnellvorlage 1', '/previews/test/#/add?templateIndex=0'],
+      ['Schnellvorlage 2', '/previews/test/#/add?templateIndex=1'],
+    ]);
+    for (const icon of shortcuts.flatMap((shortcut) => shortcut.icons)) {
+      expect(fs.existsSync(path.join('public', icon.src))).toBe(true);
+    }
   });
 });
 

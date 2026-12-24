@@ -36,8 +36,11 @@
   import { resolveSettingsGraphClient } from './settingsGraphClientResolver';
   import { formatSettingsTimestampUtc } from './settingsInformation';
   import SettingsOpenRouterSection from './SettingsOpenRouterSection.svelte';
+  import SettingsTemplatesSection from './SettingsTemplatesSection.svelte';
   import { createSettingsOpenRouterController } from './settingsOpenRouterController';
+  import { toDatabaseContextKey } from '../databaseSession';
   import { appLastUsedAccountsStore } from '../lastUsedAccountsStore';
+  import { appManualTransferTemplateStore } from '../manualTransferTemplateStore';
   import {
     isStartupTabRouteKey,
     readStartupTabPreference,
@@ -175,6 +178,7 @@
       fileBindingController.reset();
       openRouterController.clearAfterLocalReset();
       appLastUsedAccountsStore.clearAll();
+      appManualTransferTemplateStore.clearAll();
     },
   });
   const unsubscribe = authController.subscribe((nextState) => {
@@ -568,6 +572,20 @@
     >
       <SettingsOpenRouterSection controller={openRouterController} />
     </SettingsSection>
+    {#if state.session.account !== null && bindingState.selectedBinding !== null}
+      <SettingsSection
+        title={$_('settings.sections.templates')}
+        testId="settings-templates-section"
+      >
+        <SettingsTemplatesSection
+          contextKey={toDatabaseContextKey(
+            state.session.account.homeAccountId,
+            bindingState.selectedBinding,
+          )}
+          {syncStateStore}
+        />
+      </SettingsSection>
+    {/if}
   {/if}
 
   <SettingsSection title={$_('settings.sections.display')} testId="settings-display-section">

@@ -1,5 +1,5 @@
 // Verifies the browser-visible native receipt capture boundary without simulating OS camera UI.
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 
 import {
@@ -8,43 +8,17 @@ import {
   getLocalTransferWriteCallCount,
   installReadyAddTransferTestDb,
 } from './support/app-test-harness';
+import {
+  DERIVATION,
+  EXTRACTION,
+  installReadyReceiptConfiguration,
+  installReceiptAnalysisRoutes,
+  MODEL,
+  READY_RECEIPT_DB,
+  RECEIPT_IMAGE,
+} from './support/receipt-test-harness';
 
 test.use({ viewport: { width: 320, height: 720 } });
-
-const RECEIPT_IMAGE = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-  'base64',
-);
-
-const MODEL = {
-  id: 'provider/shared:free',
-  canonical_slug: 'provider/shared-snapshot',
-  name: 'Shared Free Model',
-  architecture: {
-    input_modalities: ['text', 'image'],
-    output_modalities: ['text'],
-  },
-  pricing: { prompt: '0', completion: '0', request: '0', image: '0' },
-  supported_parameters: [],
-  reasoning: {
-    mandatory: false,
-    supported_efforts: ['high', 'low', 'none'],
-    default_enabled: false,
-    default_effort: 'none',
-  },
-};
-
-const READY_RECEIPT_DB = {
-  fromAccountOptionRows: [{ accountId: 11, name: 'Checking', amountCents: 1000, accountTypeId: 3 }],
-  toAccountOptionRows: [{ accountId: 2, name: 'Spendings', amountCents: 0, accountTypeId: 2 }],
-  categoryRows: [
-    'Einkauf',
-    'Lebensmittel',
-    'Haushalt, Verbrauchsgüter, Reinigung',
-    'Süßigkeiten',
-    'Restaurant, Bar, Bäcker',
-  ].map((name, index) => ({ categoryId: 20 + index, name })),
-};
 
 const openReceiptPhotoPicker = async (
   page: Page,
@@ -244,34 +218,6 @@ test('normalizes the long synthetic receipt to a bounded JPEG before provider ha
   // Provider responses are mocks; this asserts transport normalization, not OCR legibility.
 });
 
-const EXTRACTION = {
-  status: 'ok',
-  errorReason: null,
-  storeName: 'Markt',
-  receiptDate: '2026-07-31',
-  receiptTotal: '3,50',
-  items: [
-    {
-      index: 0,
-      name: 'Brot',
-      lineTotal: '3,50',
-    },
-  ],
-};
-
-const DERIVATION = {
-  status: 'ok',
-  errorReason: null,
-  buyplace: 'Markt',
-  groups: [
-    {
-      name: 'Brot',
-      categoryNames: ['Einkauf', 'Lebensmittel'],
-      sourceItemIndexes: [0],
-    },
-  ],
-};
-
 const MULTI_EXTRACTION = {
   ...EXTRACTION,
   receiptTotal: '5,00',
@@ -298,104 +244,10 @@ const MULTI_DERIVATION = {
   ],
 };
 
-const installReadyReceiptConfiguration = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
-    if (window.localStorage.getItem('conspectus.openRouterReceiptSettings')) return;
-    window.localStorage.setItem(
-      'conspectus.openRouterReceiptSettings',
-      JSON.stringify({
-        version: 2,
-        settingsByAccountId: {
-          'mock-home-account': {
-            apiKey: 'sk-or-e2e-secret',
-            visionModelId: 'provider/shared:free',
-            transferModelId: 'provider/shared:free',
-            transferRulesOverride: null,
-            visionReasoning: {
-              modelId: 'provider/shared:free',
-              capabilities: { mandatory: false, supportedEfforts: ['high', 'low', 'none'] },
-            },
-            transferReasoning: {
-              modelId: 'provider/shared:free',
-              capabilities: { mandatory: false, supportedEfforts: ['high', 'low', 'none'] },
-            },
-          },
-        },
-      }),
-    );
-  });
-};
-
-const installReceiptAnalysisRoutes = async (
-  page: Page,
-  completionBodies: readonly unknown[],
-  firstStageGate?: Promise<void>,
-  secondStageGate?: Promise<void>,
-): Promise<{ readonly catalogRequests: Request[]; readonly completionRequests: Request[] }> => {
-  const catalogRequests: Request[] = [];
-  const completionRequests: Request[] = [];
-
-  await page.route('https://openrouter.ai/api/v1/models/user', async (route) => {
-    const request = route.request();
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': 'authorization,content-type',
-          'Access-Control-Allow-Methods': 'GET,OPTIONS',
-        },
-      });
-      return;
-    }
-    catalogRequests.push(request);
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ data: [MODEL] }),
-    });
-  });
-
-  await page.route('https://openrouter.ai/api/v1/chat/completions', async (route) => {
-    const request = route.request();
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': 'authorization,content-type',
-          'Access-Control-Allow-Methods': 'POST,OPTIONS',
-        },
-      });
-      return;
-    }
-
-    completionRequests.push(request);
-    if (completionRequests.length === 1) await firstStageGate;
-    if (completionRequests.length === 2) await secondStageGate;
-    const response = completionBodies[completionRequests.length - 1] ?? completionBodies.at(-1);
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({
-        choices: [
-          {
-            finish_reason: 'stop',
-            message: { role: 'assistant', content: JSON.stringify(response) },
-          },
-        ],
-      }),
-    });
-  });
-
-  return { catalogRequests, completionRequests };
-};
-
 test('keeps the native picker except for an Android-only source menu', async ({
   page,
 }, testInfo) => {
+  await installReadyReceiptConfiguration(page);
   await installReadyAddTransferTestDb(page, {
     fromAccountOptionRows: [
       { accountId: 1, name: 'Primary Income', amountCents: 0, accountTypeId: 1 },
@@ -427,7 +279,7 @@ test('keeps the native picker except for an Android-only source menu', async ({
   await expect(page.getByTestId('receipt-semantic-risk')).toContainText(
     'Review the suggested data before saving',
   );
-  await expect(photoButton).toHaveAccessibleName('Take or upload receipt photo');
+  await expect(photoButton).toHaveAccessibleName('Photo or PDF');
   await page.screenshot({
     path: `output/receipt-camera/dialog-${testInfo.project.name}.png`,
   });
@@ -438,7 +290,7 @@ test('keeps the native picker except for an Android-only source menu', async ({
     await photoButton.click();
     await expect(menu).toBeVisible();
     await expect(cameraAction).toHaveText('Take receipt photo');
-    await expect(uploadAction).toHaveText('Select existing photo');
+    await expect(uploadAction).toHaveText('Select image or PDF');
     const menuSize = await menu.boundingBox();
     expect(menuSize).not.toBeNull();
     expect(menuSize!.x).toBeGreaterThanOrEqual(0);
@@ -466,7 +318,7 @@ test('keeps the native picker except for an Android-only source menu', async ({
     await expect(page.getByTestId('add-transfer-form')).toBeVisible();
   }
   await expect(nativeInput).toHaveAttribute('type', 'file');
-  await expect(nativeInput).toHaveAttribute('accept', 'image/*');
+  await expect(nativeInput).toHaveAttribute('accept', 'image/*,application/pdf');
   await expect(nativeInput).not.toHaveAttribute('capture');
   await expect(nativeInput).not.toHaveAttribute('multiple', '');
   await expect(page.locator('video')).toHaveCount(0);
@@ -1338,9 +1190,7 @@ test('keeps German receipt footer actions side by side on narrow screens', async
   if (testInfo.project.name === 'pixel-5') {
     await page.getByTestId('receipt-photo-button').click();
     await expect(page.getByTestId('receipt-camera-action')).toHaveText('Foto aufnehmen');
-    await expect(page.getByTestId('receipt-upload-action')).toHaveText(
-      'Vorhandenes Foto auswählen',
-    );
+    await expect(page.getByTestId('receipt-upload-action')).toHaveText('Bild oder PDF auswählen');
     await page.screenshot({
       path: 'output/receipt-camera/source-menu-de-pixel-5.png',
       scale: 'css',

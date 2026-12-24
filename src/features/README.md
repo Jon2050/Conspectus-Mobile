@@ -21,6 +21,13 @@ Settings presentation:
   primary spendings account by account type, preserving existing drafts. Receipt preparation keeps
   its separate deliberate source-account selection.
 
+Quick entry:
+
+- `app-shell/addRouteRequest.ts` parses all `#/add` parameters; `pwaEntryPoints.ts` holds the URLs shared
+  with the manifest build and service worker. `NewEntryNavItem.svelte` owns the quick-entry menu.
+- `app-shell/manualTransferTemplateStore.ts` persists templates per account and binding.
+  `transfers/addTransferPrefill.ts` resolves them against the current database options.
+
 Form presentation and required field validation:
 
 - All forms with required or validated fields (manual entry, transfer editing, receipt review) must
@@ -43,6 +50,10 @@ Receipt AI settings:
 - `receipt/receiptImageNormalization.ts` owns the testable capture limits and normalized JPEG
   contract: at most 20 MiB input, a 2560-pixel long edge without upscaling, JPEG quality `0.85`, and
   at most 4 MiB output.
+- `receipt/receiptPdfDecoder.ts` is loaded on demand and renders PDFs of up to 4 pages into one bounded
+  canvas; `receipt/receiptClipboard.ts` reads clipboard receipts with typed failures.
+- `receipt/shareTargetRequest.ts` runs in the service worker and buffers one shared file through
+  `receipt/sharedReceiptHandoff.ts`, which deletes it when the app reads it.
 - `receipt/browserReceiptImageCodec.ts` decodes browser-supported camera formats with their applied
   orientation and canvas-re-encodes pixels so source EXIF/GPS/device metadata is not copied.
 - `receipt/receiptCaptureController.ts` owns a single in-memory capture while

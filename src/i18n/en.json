@@ -6,6 +6,13 @@
     "add": "Add",
     "settings": "Settings"
   },
+  "newEntryMenu": {
+    "label": "Create new entry",
+    "open": "Open quick entry menu",
+    "newTransfer": "New transfer",
+    "scanReceipt": "Scan receipt",
+    "templates": "Templates"
+  },
   "appShell": {
     "signInAgain": "Sign in again",
     "sessionExpiredTitle": "Microsoft session expired",
@@ -91,11 +98,11 @@
     "close": "Close",
     "receipt": {
       "heading": "Capture receipt",
-      "description": "Take a receipt photo or select an existing photo on your device.",
+      "description": "Take a receipt photo, select an image or PDF, or paste it from the clipboard.",
       "semanticRisk": "AI can misread fields or classify items incorrectly. Review the suggested data before saving.",
-      "action": "Take or upload receipt photo",
+      "action": "Photo or PDF",
       "captureAction": "Take receipt photo",
-      "uploadAction": "Select existing photo",
+      "uploadAction": "Select image or PDF",
       "integrationPending": "Receipt processing is currently unavailable.",
       "normalizing": "Preparing the photo securely...",
       "stageOne": "Read photo",
@@ -130,14 +137,23 @@
         "total_mismatch": "The transfer total does not exactly match the receipt total. Start again with a new photo."
       },
       "errors": {
-        "empty_file": "The selected image is empty. Take a new photo.",
-        "source_too_large": "The photo is too large. Take a new photo no larger than 20 MB.",
+        "empty_file": "The selected file is empty. Select another file or take a new photo.",
+        "source_too_large": "The file is too large. Use an image or PDF no larger than 20 MB.",
         "decode_failed": "The browser could not read this photo. Select a JPEG or take a new, clear photo.",
         "invalid_dimensions": "The photo has invalid dimensions. Take a new photo.",
         "encode_failed": "The photo could not be prepared safely. Take a new photo.",
         "output_too_large": "The prepared photo is still too large. Take a new photo at a lower resolution.",
         "configuration_unavailable": "Receipt AI is not fully configured. Check the API key and both models in Settings.",
-        "stage_one_failed": "Receipt analysis failed. Start again with a new photo."
+        "stage_one_failed": "Receipt analysis failed. Start again with a new photo.",
+        "pdf_encrypted": "This PDF is password-protected. Remove the protection or use a screenshot of the receipt.",
+        "pdf_too_many_pages": "This PDF has more than 4 pages. Use a screenshot of the pages containing the receipt.",
+        "pdf_unavailable": "PDF processing could not be loaded. Check your internet connection and install any available app update.",
+        "pdf_unreadable": "This PDF could not be read. Use a screenshot of the receipt.",
+        "clipboard_denied": "Clipboard access was not allowed. Tap again and confirm “Paste”.",
+        "clipboard_empty": "The clipboard is empty. Copy an image of the receipt first.",
+        "clipboard_unsupported": "The clipboard contains no readable image or PDF. Select the file directly instead.",
+        "unsupported_file": "This file format is not supported. Share an image (PNG, JPG) or a PDF.",
+        "shared_unavailable": "The shared file is no longer available. Please share it again."
       },
       "analysisErrors": {
         "model_unavailable_extraction": "The vision model or its endpoint is unavailable. Select another vision model in Receipt AI settings.",
@@ -194,7 +210,6 @@
         "noItems": "No items assigned.",
         "moveItem": "Move to transfer {number}",
         "moveFailed": "The item could not be moved because the group amount exceeds the supported range.",
-
         "hint": "Review the detected data. You can edit every field before saving. The destination is always SPENDINGS.",
         "transfer": "Transfer {number}",
         "category": "Category {number}",
@@ -206,6 +221,14 @@
         "receiptTotal": "Detected receipt total",
         "totalDifference": "The transfer amounts differ from the detected receipt total. Check the amounts before saving.",
         "save": "Save transfers"
+      },
+      "clipboardAction": "From clipboard",
+      "launch": {
+        "title": "Scan receipt",
+        "openCamera": "Open camera",
+        "selectFile": "Image or PDF",
+        "account": "Source account: {account} (last used). You can change it after taking the photo.",
+        "manual": "Enter manually"
       }
     },
     "save": {
@@ -242,13 +265,19 @@
       "fromNotSpendings": "Cannot transfer from the PRIMARY SPENDINGS account.",
       "toNotIncome": "Cannot transfer to the PRIMARY INCOME account.",
       "incomeToSpendingsInvalid": "Direct transfer from PRIMARY INCOME to PRIMARY SPENDINGS is not allowed."
+    },
+    "request": {
+      "blocked": "The quick entry was not applied because another transfer or receipt is still in progress.",
+      "templateMissing": "This template does not exist. Create templates in Settings under “Transfer templates”.",
+      "referencesUnavailable": "An account or category of this template is no longer available. Check the selection."
     }
   },
   "settings": {
     "sections": {
       "database": "Database",
       "receiptScanning": "Receipt scanning",
-      "display": "Display & startup"
+      "display": "Display & startup",
+      "templates": "Transfer templates"
     },
     "display": {
       "startupTabLabel": "Startup tab",
@@ -379,7 +408,7 @@
     "reset": {
       "button": "Reset local app data",
       "title": "Reset local app data?",
-      "description": "This clears the local DB file binding, cached app data, and OpenRouter receipt AI settings on this device. Your Microsoft sign-in is preserved.",
+      "description": "This clears the local DB file binding, cached app data, transfer templates, and OpenRouter receipt AI settings on this device. Your Microsoft sign-in is preserved.",
       "status": "Resetting local app data...",
       "cancel": "Cancel",
       "confirm": "Confirm reset"
@@ -405,6 +434,23 @@
       "version": "Version",
       "builtReleased": "Built / released",
       "unknown": "Unknown"
+    },
+    "templates": {
+      "description": "Save recurring transfers as templates. Press and hold “Add” in the navigation to open them directly.",
+      "empty": "No templates yet.",
+      "add": "Create template",
+      "edit": "Edit template “{name}”",
+      "createTitle": "New template",
+      "editTitle": "Edit template",
+      "formHint": "Only the description is required. Complete empty fields when you add the transfer.",
+      "save": "Save template",
+      "cancel": "Cancel",
+      "delete": "Delete template",
+      "confirmDeleteTitle": "Delete template?",
+      "confirmDeleteDescription": "The template “{name}” will be deleted. Transfers you already saved stay unchanged.",
+      "databaseRequired": "You can edit templates once the database has loaded.",
+      "shortcutHint": "Android: Press and hold the app icon to open your first two templates (Schnellvorlage 1 and 2).",
+      "storageFailed": "The change could not be saved on this device. Free up storage and try again."
     }
   },
   "loadingPlaceholder": {

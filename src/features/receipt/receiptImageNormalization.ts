@@ -1,7 +1,7 @@
 // Defines the testable receipt-image normalization contract and its bounded output format.
 
 export const RECEIPT_IMAGE_MAX_SOURCE_BYTES = 20 * 1024 * 1024;
-const RECEIPT_IMAGE_MAX_LONG_EDGE_PX = 2560;
+export const RECEIPT_IMAGE_MAX_LONG_EDGE_PX = 2560;
 export const RECEIPT_IMAGE_JPEG_QUALITY = 0.85;
 export const RECEIPT_IMAGE_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 export const RECEIPT_IMAGE_OUTPUT_MIME_TYPE = 'image/jpeg' as const;
@@ -12,7 +12,11 @@ export type ReceiptImageNormalizationErrorCode =
   | 'decode_failed'
   | 'invalid_dimensions'
   | 'encode_failed'
-  | 'output_too_large';
+  | 'output_too_large'
+  | 'pdf_encrypted'
+  | 'pdf_too_many_pages'
+  | 'pdf_unavailable'
+  | 'pdf_unreadable';
 
 export class ReceiptImageNormalizationError extends Error {
   constructor(readonly code: ReceiptImageNormalizationErrorCode) {

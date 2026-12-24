@@ -11,9 +11,32 @@ Provide fast mobile access to a personal Conspectus SQLite database stored in On
 - View accounts and current balances.
 - View transfers for a selected month (default: current month).
 - Swipe to previous/next month.
-- Add a new transfer.
+- Add a new transfer, optionally from a saved template or an app-icon shortcut.
+- Scan receipts from the camera, images, PDFs, the clipboard or the Android share sheet.
 - Tap a transfer to edit all booking fields or delete it, with matching balance updates.
 - Online read access with eTag-verified cached snapshot reuse.
+
+## Quick Receipt Scan on iPhone
+
+In the installed app, long-press `New` and choose `Scan receipt`. This opens the camera directly,
+preselects the last-used account and is the recommended way.
+
+A separate Home Screen icon needs an Apple Shortcut:
+
+1. In Shortcuts, create a shortcut with the `Open URLs` action and the URL
+   `https://jon2050.de/conspectus/#/add?mode=receipt&preselectLast=1`. For the first transfer template, use
+   `#/add?templateIndex=0`.
+2. Give it a name and icon, then choose Add to Home Screen.
+3. Start it once and set up the app there: sign in, select the database and configure Receipt AI.
+   The account is preselected after the first receipt has been saved.
+
+Limits: the shortcut opens Safari, whose data is separate from the installed app, hence the second
+setup. Safari may delete it after seven days of use without visiting the app. The camera needs one tap
+on `Open camera`. Safari's own Add to Home Screen is no alternative: a web app starts at the
+manifest's start page and drops the receipt parameters.
+
+This Shortcut path has not been verified on a physical device yet; see QA-12 in
+[Manual Device QA](docs/Manual-Device-QA.md).
 
 ## Non-Goals (MVP)
 

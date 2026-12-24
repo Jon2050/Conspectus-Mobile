@@ -4,7 +4,13 @@
   import { get, type Readable } from 'svelte/store';
   import { _ } from 'svelte-i18n';
   import type { DriveItemBinding } from '@graph';
-  import { appSqlJsLoader, appTransferMonthQueryService, type TransferRecord } from '@db';
+  import {
+    appAccountQueryService,
+    appCategoryQueryService,
+    appSqlJsLoader,
+    appTransferMonthQueryService,
+    type TransferRecord,
+  } from '@db';
   import EditTransferSheet from './routes/EditTransferSheet.svelte';
   import {
     createEditTransferController,
@@ -22,7 +28,11 @@
   import { appDatabaseSession, toDatabaseContextKey } from './databaseSession';
   import { createDatabaseRefreshController } from './databaseRefreshController';
   import { presentOperationFailure } from './failurePresentation';
+  import { parseAddRouteRequest, type AddRouteRequest } from './addRouteRequest';
+  import { appManualTransferTemplateStore } from './manualTransferTemplateStore';
+  import { readAddTransferOptions } from './routes/addTransferOptionsController';
   import LoadingPlaceholder from './components/LoadingPlaceholder.svelte';
+  import NewEntryNavItem from './components/NewEntryNavItem.svelte';
   import DeploymentInfoFooter from './components/DeploymentInfoFooter.svelte';
   import ProgressIndicator from './components/ProgressIndicator.svelte';
   import AccountsRoute from './routes/AccountsRoute.svelte';
@@ -65,8 +75,11 @@
     createReceiptCaptureController,
     createReceiptImageNormalizer,
     createReceiptTransferPreparationController,
+    DEFAULT_TRANSFER_DERIVATION_RULES,
+    discardSharedReceipt,
     openRouterSettingsStore,
     toStoredReadyOpenRouterReceiptConfiguration,
+    validateReceiptSetup,
     type ReceiptAnalysisController,
     type ReceiptCaptureController,
     type ReceiptTransferPreparationController,
@@ -145,6 +158,12 @@
 
   let currentRoute: AppRouteKey = get(routeStore);
   let addTransferFields: AddTransferFormFields = createInitialFormFields();
+  const readAddRequest = (): AddRouteRequest | null =>
+    typeof window === 'undefined' ? null : parseAddRouteRequest(window.location.hash);
+  // The URL keeps an open request until Add consumes it, so it survives a sign-in redirect.
+  let addRequest: AddRouteRequest | null = readAddRequest();
+  let capturedReceiptFile: File | null = null;
+  let cameraWasOpenedByMenu = false;
   let addTransferSaveState: AddTransferSaveState = addTransferSaveController.getState();
   let receiptCommitState: ReceiptTransferCommitState = receiptCommitController.getState();
   let selectedBinding: DriveItemBinding | null = get(appSelectedDriveItemBindingStore);
@@ -180,9 +199,49 @@
       : null;
   const effectiveReceiptCaptureController =
     receiptCaptureController ?? ownedReceiptCaptureController;
+  const resolveReceiptRules = (): string | null => {
+    const accountId = resolveAppAuthClient().getSession().account?.homeAccountId;
+    const settings = accountId ? openRouterSettingsStore.read(accountId) : null;
+    return settings === null
+      ? null
+      : (toStoredReadyOpenRouterReceiptConfiguration(settings)?.transferRules ?? null);
+  };
+  const clearAddRequest = (): void => {
+    addRequest = null;
+    capturedReceiptFile = null;
+    cameraWasOpenedByMenu = false;
+    void discardSharedReceipt();
+  };
+  const handleAddRequestConsumed = (): void => {
+    addRequest = null;
+    cameraWasOpenedByMenu = false;
+    window.history.replaceState(window.history.state, '', toRouteHash('add'));
+  };
+  const handleHashChange = (): void => {
+    addRequest = readAddRequest() ?? addRequest;
+  };
+  // A share into the open app is a full navigation; pending uploads exist only in this page.
+  const UNCONFIRMED_WRITE_PHASES = [
+    'local_save',
+    'uploading',
+    'upload_failed',
+    'conflict',
+    'conflict_syncing',
+    'conflict_ready',
+  ];
+  const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
+    if (
+      [addTransferSaveState, receiptCommitState, editState].some(
+        (state) => state !== null && UNCONFIRMED_WRITE_PHASES.includes(state.phase),
+      )
+    ) {
+      event.preventDefault();
+    }
+  };
   const navIconBaseUrl = import.meta.env.BASE_URL;
   const unsubscribe = routeStore.subscribe((route) => {
     if (currentRoute === 'add' && route !== 'add') {
+      clearAddRequest();
       if (addTransferSaveController.getState().phase === 'saved') {
         addTransferSaveController.reset();
       }
@@ -295,6 +354,34 @@
   };
   $: lastUsedContextKey = resolveLastUsedContextKey(selectedBinding, $syncStateStore);
 
+  $: manualTemplates =
+    lastUsedContextKey === null ? [] : ($appManualTransferTemplateStore[lastUsedContextKey] ?? []);
+
+  // Asked inside the tap, so a photo is only taken when it can actually be processed.
+  const canOpenReceiptCamera = (): boolean => {
+    const rules = resolveReceiptRules();
+    if (
+      rules === null ||
+      !canCreateTransfer ||
+      !$networkStateStore ||
+      effectiveReceiptCaptureController === null ||
+      pendingTransferNeedsAttention ||
+      pendingReceiptNeedsAttention
+    ) {
+      return false;
+    }
+    try {
+      return (
+        validateReceiptSetup(
+          readAddTransferOptions(appAccountQueryService, appCategoryQueryService),
+          rules === DEFAULT_TRANSFER_DERIVATION_RULES.text,
+        ) === null
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const openMissingFileRecovery = (): void => {
     if (typeof window !== 'undefined') {
       window.location.hash = '#/settings';
@@ -303,6 +390,12 @@
 
   const toRecoveryErrorMessage = (error: unknown): string =>
     $_(presentOperationFailure(error).messageKey);
+
+  const resolveRedirectStartPage = (): string =>
+    new URL(
+      addRequest === null ? toRouteHash(currentRoute) : window.location.hash,
+      window.location.href,
+    ).toString();
 
   const requestStaleTokenRecovery = async (): Promise<void> => {
     if (authRecoveryIsPending) {
@@ -313,8 +406,7 @@
     authRecoveryError = null;
 
     try {
-      const redirectStartPage = new URL(toRouteHash(currentRoute), window.location.href).toString();
-      await resolveAppAuthClient().reauthenticate(redirectStartPage);
+      await resolveAppAuthClient().reauthenticate(resolveRedirectStartPage());
     } catch (error) {
       authRecoveryError = toRecoveryErrorMessage(error);
     } finally {
@@ -331,9 +423,12 @@
     authRecoveryError = null;
 
     try {
-      const redirectStartPage = new URL(toRouteHash(currentRoute), window.location.href).toString();
-      await resolveAppAuthClient().attemptSessionResume(redirectStartPage);
+      const isRedirecting = await resolveAppAuthClient().attemptSessionResume(
+        resolveRedirectStartPage(),
+      );
+      if (!isRedirecting) void discardSharedReceipt();
     } catch (error) {
+      void discardSharedReceipt();
       authRecoveryError = toRecoveryErrorMessage(error);
     } finally {
       authRecoveryIsPending = false;
@@ -444,6 +539,8 @@
     }
 
     if (bindingRepairPersistenceIsRunning) return;
+    // At startup this only restores the stored binding; a shared receipt is still waiting for it.
+    if (hasPerformedInitialSync) clearAddRequest();
     refreshController.cancel();
     abandonReceiptContext();
     editController?.invalidate();
@@ -502,6 +599,11 @@
       try {
         await measurePhase('auth', initializeAppAuthClient);
         if (!isMounted) return;
+        // Only now is the original URL back after a sign-in redirect; purge abandoned shares.
+        const startupRequest = readAddRequest();
+        if (startupRequest?.mode !== 'receipt' || !startupRequest.hasSharedFile) {
+          void discardSharedReceipt();
+        }
         const authSession = resolveAppAuthClient().getSession();
         syncSelectedDriveItemBindingStoreAtStartup(authSession, appSelectedDriveItemBindingStore);
       } catch (error) {
@@ -509,6 +611,7 @@
         if (!isMounted) return;
         appSelectedDriveItemBindingStore.setActiveAccountId(null);
         syncStateStore.setError($_('sync.failure.auth'), { branch: 'online_auth_expired' });
+        void discardSharedReceipt();
         showLoadingPlaceholder = false;
         return;
       }
@@ -521,6 +624,13 @@
       const binding = get(appSelectedDriveItemBindingStore);
       await performSync(binding);
       if (isMounted) {
+        // Automatic session recovery decides about the shared receipt itself.
+        if (
+          !appDatabaseSession.hasRuntime() &&
+          get(syncStateStore).branch !== 'online_auth_expired'
+        ) {
+          void discardSharedReceipt();
+        }
         showLoadingPlaceholder = false;
         await tick();
         performance.measure('conspectus:first-data-decision', {
@@ -581,6 +691,8 @@
     resolveAppDbRuntime().close();
   });
 </script>
+
+<svelte:window on:hashchange={handleHashChange} on:beforeunload={handleBeforeUnload} />
 
 {#if editedTransfer !== null && editController !== null}
   {#key editController}
@@ -782,12 +894,13 @@
           bind:fields={addTransferFields}
           saveController={addTransferSaveController}
           receiptCaptureController={effectiveReceiptCaptureController}
-          resolveReceiptRules={() => {
-            const accountId = resolveAppAuthClient().getSession().account?.homeAccountId;
-            const settings = accountId ? openRouterSettingsStore.read(accountId) : null;
-            return settings === null
-              ? null
-              : (toStoredReadyOpenRouterReceiptConfiguration(settings)?.transferRules ?? null);
+          {resolveReceiptRules}
+          request={addRequest}
+          onRequestConsumed={handleAddRequestConsumed}
+          opensCameraOnRequest={!cameraWasOpenedByMenu}
+          {capturedReceiptFile}
+          onCapturedReceiptConsumed={() => {
+            capturedReceiptFile = null;
           }}
           receiptAnalysisController={effectiveReceiptAnalysisController}
           {receiptPreparationController}
@@ -818,23 +931,38 @@
   <div class="app-shell__bottom" data-testid="app-shell-bottom">
     <nav class="app-nav" aria-label={$_('nav.primary')}>
       {#each APP_ROUTES as route (route.key)}
-        <a
-          class="app-nav__item"
-          class:is-active={route.key === currentRoute}
-          href={route.hash}
-          aria-current={route.key === currentRoute ? 'page' : undefined}
-        >
-          <img
-            class="app-nav__icon"
-            src={resolveNavIconUrl(route.icon)}
-            alt=""
-            aria-hidden="true"
-            width="28"
-            height="28"
-            data-testid={`app-nav-icon-${route.key}`}
+        {#if route.key === 'add'}
+          <NewEntryNavItem
+            isActive={currentRoute === 'add'}
+            iconUrl={resolveNavIconUrl(route.icon)}
+            templates={manualTemplates}
+            canOpenCamera={canOpenReceiptCamera}
+            onCameraOpened={() => {
+              cameraWasOpenedByMenu = true;
+            }}
+            onReceiptCaptured={(file) => {
+              if (currentRoute === 'add') capturedReceiptFile = file;
+            }}
           />
-          <span class="app-nav__label">{$_('nav.' + route.key)}</span>
-        </a>
+        {:else}
+          <a
+            class="app-nav__item"
+            class:is-active={route.key === currentRoute}
+            href={route.hash}
+            aria-current={route.key === currentRoute ? 'page' : undefined}
+          >
+            <img
+              class="app-nav__icon"
+              src={resolveNavIconUrl(route.icon)}
+              alt=""
+              aria-hidden="true"
+              width="28"
+              height="28"
+              data-testid={`app-nav-icon-${route.key}`}
+            />
+            <span class="app-nav__label">{$_('nav.' + route.key)}</span>
+          </a>
+        {/if}
       {/each}
     </nav>
     <DeploymentInfoFooter />

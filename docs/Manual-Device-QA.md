@@ -253,7 +253,7 @@ data.
 2. On Android, open the single photo button's source menu; dismiss it by tapping outside, reopen it
    and choose Take photo. Verify that Android opens the native camera, preferring the rear camera,
    in both the browser and installed PWA. Cancel without taking a photo, then take a portrait and
-   an EXIF-rotated photo. Separately use Select existing photo, cancel, reopen and select an image.
+   an EXIF-rotated photo. Separately use Select image or PDF, cancel, reopen and select an image.
    On iOS, verify that the photo button still opens the native Safari camera/photo choices directly,
    without an app source menu, and repeat capture, selection and cancellation there.
    Try actual HEIC input, a long narrow receipt, unreadable print and a
@@ -328,6 +328,29 @@ Expected results:
 
 Evidence: prompt with active operation, post-update identity and offline/online recovery recording.
 
+### QA-12 Quick entry, shortcuts and receipt sources
+
+1. Create two templates in Settings. Long-press `New` in the navigation: only the quick-entry menu may
+   open, without a native link preview, text selection or navigation on release. Repeat with the
+   small menu button and apply a template.
+2. Choose Scan receipt with the database loaded. The camera must open directly on iOS and Android.
+   Cancel it and use the remaining focused camera button. Verify the preselected last-used account.
+3. Android PWA: long-press the app icon. Start the receipt scan and both template slots from a cold
+   start and while the app is open. Expect one tap on the focused camera button after a cold start.
+4. Android PWA: share a PNG, a JPG and a PDF from Gallery, Files, Mail and an e-receipt app, with the
+   app closed and open. Repeat after the Microsoft session has expired.
+5. iOS and Android: copy a screenshot and use From clipboard. On iOS, both confirm and dismiss the
+   system Paste prompt. Try a copied PDF and record whether the browser exposes it.
+6. Select a one-page, a multi-page, a password-protected and a scanned PDF through the picker.
+7. iOS: follow the README steps for a receipt shortcut and repeat with a `#/add?templateIndex=0` URL. Record
+   whether it opens Safari or the installed app, and whether `webapp://` instead of `https://` opens the
+   installed app and keeps the parameters.
+
+Expected results: every entry leads to the matching form without saving anything, failures name the
+next step, and a shared file is offered once only.
+
+Evidence: device, OS and browser versions, source app per share and redacted screenshots.
+
 ## Release Pull Request Evidence
 
 Copy the following block into the release pull request body or a dedicated release pull request
@@ -368,6 +391,7 @@ unlinked issue do not satisfy the gate.
 | QA-09 Receipt capture, cancellation and lifecycle     | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-10 Receipt errors, uncertain upload and correction | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-11 Service-worker update with active work          | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
+| QA-12 Quick entry, shortcuts and receipt sources      | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 
 ### Reruns
 

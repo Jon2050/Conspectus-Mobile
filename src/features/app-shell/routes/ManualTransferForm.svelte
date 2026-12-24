@@ -23,6 +23,7 @@
     clearValidation,
     lastUsedFromAccount = null,
     lastUsedToAccount = null,
+    showDate = true,
   }: {
     fields: AddTransferFormFields;
     optionsState: AddTransferOptionsState;
@@ -31,6 +32,7 @@
     clearValidation: () => void;
     lastUsedFromAccount?: AddTransferAccountOption | null;
     lastUsedToAccount?: AddTransferAccountOption | null;
+    showDate?: boolean;
   } = $props();
   let amountInputElement = $state<HTMLInputElement | null>(null);
   const allowedAmountNavigationKeys = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
@@ -86,18 +88,20 @@
   const categoryIconUrl = `${navIconBaseUrl}icons/category_55.png`;
 </script>
 
-<div class="add-transfer-form__field">
-  <label class="add-transfer-form__label" for="add-transfer-date">{$_('addTransfer.date')}</label>
-  <input
-    id="add-transfer-date"
-    type="date"
-    class="app-input"
-    data-testid="add-transfer-date"
-    bind:value={fields.date}
-    disabled={controlsAreDisabled}
-    required
-  />
-</div>
+{#if showDate}
+  <div class="add-transfer-form__field">
+    <label class="add-transfer-form__label" for="add-transfer-date">{$_('addTransfer.date')}</label>
+    <input
+      id="add-transfer-date"
+      type="date"
+      class="app-input"
+      data-testid="add-transfer-date"
+      bind:value={fields.date}
+      disabled={controlsAreDisabled}
+      required
+    />
+  </div>
+{/if}
 
 <div class="add-transfer-form__field">
   <label class="add-transfer-form__label" for="add-transfer-name">{$_('addTransfer.name')}</label>

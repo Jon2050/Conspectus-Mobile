@@ -23,11 +23,13 @@ const writeBudgetConfig = (
   fixturePath: string,
   budgets: {
     javascript: { rawBytes: number; gzipBytes: number };
+    pdfRuntime?: { rawBytes: number; gzipBytes: number };
     css: { rawBytes: number; gzipBytes: number };
   },
 ) => {
   const configPath = path.join(fixturePath, 'budgets.json');
-  writeFixture(configPath, JSON.stringify({ budgets }));
+  const pdfRuntime = { rawBytes: 1000, gzipBytes: 1000 };
+  writeFixture(configPath, JSON.stringify({ budgets: { pdfRuntime, ...budgets } }));
   return configPath;
 };
 
@@ -45,6 +47,7 @@ describe('check-bundle-size script', () => {
       const distPath = path.join(fixturePath, 'dist');
       writeFixture(path.join(distPath, 'sw.js'), 'service worker');
       writeFixture(path.join(distPath, 'assets', 'app.js'), 'application');
+      writeFixture(path.join(distPath, 'assets', 'receiptPdfDecoder-a1.js'), 'pdf');
       writeFixture(path.join(distPath, 'assets', 'app.css'), 'body { color: black; }');
       writeFixture(path.join(distPath, 'assets', 'sql.wasm'), new Uint8Array(500));
       writeFixture(path.join(distPath, 'assets', 'app.js.map'), new Uint8Array(500));
@@ -95,6 +98,30 @@ describe('check-bundle-size script', () => {
       expect(result.stderr).toContain('budget');
       expect(result.stderr).toContain('excess');
       expect(result.stderr).toContain('docs/CI-CD-Pipelines.md#bundle-size-budgets');
+    } finally {
+      rmSync(fixturePath, { force: true, recursive: true });
+    }
+  });
+
+  it('budgets the on-demand PDF runtime separately from application JavaScript', () => {
+    const fixturePath = createFixtureDirectory();
+
+    try {
+      const distPath = path.join(fixturePath, 'dist');
+      writeFixture(path.join(distPath, 'assets', 'app.js'), 'app');
+      writeFixture(path.join(distPath, 'assets', 'receiptPdfDecoder-a1.js'), 'x'.repeat(300));
+      writeFixture(path.join(distPath, 'assets', 'pdf.worker.min-b2.js'), 'x'.repeat(300));
+      writeFixture(path.join(distPath, 'assets', 'app.css'), 'body {}');
+      const configPath = writeBudgetConfig(fixturePath, {
+        javascript: { rawBytes: 100, gzipBytes: 100 },
+        pdfRuntime: { rawBytes: 500, gzipBytes: 500 },
+        css: { rawBytes: 1000, gzipBytes: 1000 },
+      });
+      const result = runChecker(distPath, configPath);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('PDF runtime (on demand) raw budget exceeded: actual 600 B');
+      expect(result.stderr).not.toContain('JavaScript raw budget exceeded');
     } finally {
       rmSync(fixturePath, { force: true, recursive: true });
     }

@@ -7,6 +7,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 
+import {
+  NEW_TRANSFER_HASH,
+  RECEIPT_SCAN_HASH,
+  SHARE_TARGET_FILE_FIELD,
+  SHARE_TARGET_PATH,
+} from './src/features/pwaEntryPoints';
 // @ts-expect-error -- .mjs import has no type declarations
 import { normalizeBasePath, toPreviewSlug } from './scripts/deploy-utils.mjs';
 
@@ -121,6 +127,23 @@ export const loadBuildEnvironment = (
   envDirectory: string = process.cwd(),
 ): Record<string, string | undefined> => ({ ...loadEnv(mode, envDirectory, ''), ...process.env });
 
+/** Android shows about four static entries; user-defined template names cannot appear here. */
+export const createManifestShortcuts = (basePath: string) =>
+  [
+    { name: 'Bon scannen', icon: 'receipt', hash: RECEIPT_SCAN_HASH },
+    { name: 'Neuer Transfer', icon: 'transfer', hash: NEW_TRANSFER_HASH },
+    { name: 'Schnellvorlage 1', icon: 'template', hash: '#/add?templateIndex=0' },
+    { name: 'Schnellvorlage 2', icon: 'template', hash: '#/add?templateIndex=1' },
+  ].map(({ name, icon, hash }) => ({
+    name,
+    url: `${basePath}${hash}`,
+    icons: [96, 192].map((size) => ({
+      src: `icons/shortcut-${icon}${size}x${size}.png`,
+      sizes: `${size}x${size}`,
+      type: 'image/png',
+    })),
+  }));
+
 export default defineConfig(({ command, mode }) => {
   const environment = loadBuildEnvironment(mode);
   const basePath = resolveViteBasePath(environment, command, mode);
@@ -154,8 +177,16 @@ export default defineConfig(({ command, mode }) => {
       VitePWA({
         registerType: PWA_REGISTER_TYPE,
         scope: basePath,
-        workbox: {
-          navigateFallback: 'index.html',
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
+        injectManifest: {
+          // The PDF runtime is fetched on first use, so photo-only users never download it.
+          globIgnores: [
+            'assets/receiptPdfDecoder-*',
+            'assets/pdf.worker*',
+            'assets/{jbig2,openjpeg}-*.wasm',
+          ],
         },
         includeAssets: [
           'icons/moneysack.ico',
@@ -176,6 +207,20 @@ export default defineConfig(({ command, mode }) => {
           display: 'standalone',
           start_url: basePath,
           scope: basePath,
+          shortcuts: createManifestShortcuts(basePath),
+          share_target: {
+            action: `${basePath}${SHARE_TARGET_PATH}`,
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+              files: [
+                {
+                  name: SHARE_TARGET_FILE_FIELD,
+                  accept: ['image/png', 'image/jpeg', 'image/*', 'application/pdf'],
+                },
+              ],
+            },
+          },
           icons: [
             {
               src: 'icons/moneysack.ico',
