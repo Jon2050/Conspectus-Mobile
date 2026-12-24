@@ -181,6 +181,27 @@ describe('verify-production-deploy-smoke script', () => {
     );
   });
 
+  it('accepts a retained release with its previous policy and combined icon purposes', async () => {
+    const responses = createHealthyResponses();
+    const appRoute = responses['https://jon2050.de/conspectus/'];
+    appRoute.body = appRoute.body
+      .replace("style-src 'self' 'unsafe-inline'", '$& https://fonts.googleapis.com')
+      .replace("font-src 'self'", '$& https://fonts.gstatic.com');
+    const manifestResponse = responses['https://jon2050.de/conspectus/manifest.webmanifest'];
+    const manifest = JSON.parse(manifestResponse.body) as {
+      icons: Array<{ src: string; purpose?: string }>;
+    };
+    manifest.icons = manifest.icons
+      .filter(({ src }) => src !== 'icons/moneysack-maskable512x512.png')
+      .map((icon) =>
+        icon.src === 'icons/moneysack512x512.png' ? { ...icon, purpose: 'any maskable' } : icon,
+      );
+    manifestResponse.body = JSON.stringify(manifest);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await expect(runSmokeChecks(baseOptions, createFetchByUrl(responses))).resolves.toBeUndefined();
+  });
+
   it('fails when manifest URL check is not HTTP 200', async () => {
     const responses = createHealthyResponses();
     responses['https://jon2050.de/conspectus/manifest.webmanifest'] = {
