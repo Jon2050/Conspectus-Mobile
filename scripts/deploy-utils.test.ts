@@ -146,7 +146,7 @@ describe('quality workflow contract', () => {
     expect(workflowSource).not.toContain('pull_request:');
   });
 
-  it('fans lint, unit, and build out and runs full branch coverage before main smoke', () => {
+  it('gates the build on lint and unit tests and runs full branch coverage before main smoke', () => {
     const workflowSource = fs.readFileSync(qualityWorkflowPath, 'utf8');
     expect(workflowSource).toContain('run: npm run check:dead-code');
     expect(workflowSource).toContain('lint-typecheck:');
@@ -159,7 +159,13 @@ describe('quality workflow contract', () => {
     );
     expect(workflowSource).toContain('build:');
     expect(workflowSource).toMatch(/build:\n(?:.*\n)*?\s+name: Build App \(Preview\)/);
-    expect(workflowSource).toMatch(/build:\n(?:.*\n)*?\s+needs:\n\s+- detect-code-changes\n\s+if:/);
+    expect(workflowSource).toMatch(
+      /build:\n(?:.*\n)*?\s+needs:\n\s+- detect-code-changes\n\s+- lint-typecheck\n\s+- unit-tests\n/,
+    );
+    expect(workflowSource).toContain(
+      "(needs.lint-typecheck.result == 'success' && needs.unit-tests.result == 'success')",
+    );
+    expect(workflowSource).toContain("if: ${{ !cancelled() && needs.build.result == 'success' }}");
     expect(workflowSource).not.toContain('build-verification:');
     expect(workflowSource).toContain('name: Enforce JS/CSS bundle size budgets');
     expect(workflowSource).toContain('name: Verify preview build output paths and scope');
