@@ -33,8 +33,8 @@ const VALID_HTACCESS = `DirectoryIndex index.html
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>`;
 
-const VALID_SERVICE_WORKER = 'createHandlerBoundToURL("index.html")';
-const VALID_PREVIEW_SERVICE_WORKER = 'createHandlerBoundToURL("index.html")';
+const VALID_SERVICE_WORKER = 'register(new Route(bind("index.html")))';
+const VALID_PREVIEW_SERVICE_WORKER = 'register(new Route(bind("index.html")))';
 const VALID_BUILD_INFO = {
   version: '1.1.0',
   commitSha: '1234567890abcdef1234567890abcdef12345678',
@@ -332,7 +332,7 @@ describe('verify-build-channel script', () => {
         fixturePath,
         `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/test-app/sw.js', { scope: '/test-app/' }); }`,
       );
-      writeText(path.join(distPath, 'sw.js'), 'createHandlerBoundToURL("index.php")');
+      writeText(path.join(distPath, 'sw.js'), 'register(new Route(bind("index.php")))');
 
       const result = runVerifier([
         '--dist',
