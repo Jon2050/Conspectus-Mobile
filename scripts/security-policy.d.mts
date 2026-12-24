@@ -13,6 +13,8 @@ export function assertCspEquivalent(
   label: string,
 ): void;
 
+export function assertDeployedCsp(actualPolicy: string, label: string): void;
+
 export function extractCspMetaContent(indexHtml: string): string;
 
 export function extractApacheHeaderValue(htaccessText: string, headerName: string): string;

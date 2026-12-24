@@ -2,9 +2,9 @@
 export const DOCUMENT_CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "font-src 'self' https://fonts.gstatic.com",
+  "font-src 'self'",
   "connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.microsoftpersonalcontent.com https://openrouter.ai",
   "frame-src 'self' https://login.microsoftonline.com",
   "worker-src 'self'",
@@ -13,6 +13,16 @@ export const DOCUMENT_CSP = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join('; ');
+
+// Policies of earlier production artifacts. The live smoke check accepts them so that the monitor stays
+// green between merge and deployment and a rollback can be verified. Builds must use DOCUMENT_CSP.
+// Remove an entry once no unexpired production artifact (90 days) uses it.
+const RETAINED_DOCUMENT_CSPS = [
+  DOCUMENT_CSP.replace(
+    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  ).replace("font-src 'self'", "font-src 'self' https://fonts.gstatic.com"),
+];
 
 export const PRODUCTION_CSP = `${DOCUMENT_CSP}; frame-ancestors 'none'`;
 
@@ -51,6 +61,15 @@ const normalizeCsp = (policyText) =>
 export const assertCspEquivalent = (actualPolicy, expectedPolicy, label) => {
   if (normalizeCsp(actualPolicy) !== normalizeCsp(expectedPolicy)) {
     throw new Error(`${label} does not match the canonical security policy.`);
+  }
+};
+
+export const assertDeployedCsp = (actualPolicy, label) => {
+  const isRetained = RETAINED_DOCUMENT_CSPS.some(
+    (policy) => normalizeCsp(actualPolicy) === normalizeCsp(policy),
+  );
+  if (!isRetained) {
+    assertCspEquivalent(actualPolicy, DOCUMENT_CSP, label);
   }
 };
 

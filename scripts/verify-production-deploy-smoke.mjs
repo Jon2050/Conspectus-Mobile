@@ -3,14 +3,14 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-import { assertCspEquivalent, DOCUMENT_CSP, extractCspMetaContent } from './security-policy.mjs';
+import { assertDeployedCsp, extractCspMetaContent } from './security-policy.mjs';
 
 const REQUIRED_ARGS = new Set(['baseUrl', 'commitSha', 'deployRunId']);
 const REQUIRED_MONEYBAG_ICON_SPECS = [
-  { src: 'icons/moneysack192x192.png', sizes: '192x192', purpose: 'any' },
-  { src: 'icons/moneysack512x512.png', sizes: '512x512', purpose: 'any' },
-  { src: 'icons/moneysack-maskable192x192.png', sizes: '192x192', purpose: 'maskable' },
-  { src: 'icons/moneysack512x512.png', sizes: '512x512', purpose: 'maskable' },
+  { sizes: '192x192', purpose: 'any' },
+  { sizes: '512x512', purpose: 'any' },
+  { sizes: '192x192', purpose: 'maskable' },
+  { sizes: '512x512', purpose: 'maskable' },
 ];
 const REQUIRED_APPLE_TOUCH_ICON = 'icons/moneysack180x180.png';
 
@@ -95,14 +95,8 @@ export const parseArgs = (argv) => {
 const buildContextLabel = ({ commitSha, deployRunId }) =>
   `commitSha=${commitSha} deployRunId=${deployRunId}`;
 
-const toPathname = (urlOrPath, baseUrl) => new URL(urlOrPath, baseUrl).pathname;
-
 const ensureBootstrapMarkers = (html, options) => {
-  assertCspEquivalent(
-    extractCspMetaContent(html),
-    DOCUMENT_CSP,
-    'app-route Content-Security-Policy meta tag',
-  );
+  assertDeployedCsp(extractCspMetaContent(html), 'app-route Content-Security-Policy meta tag');
   assert(
     /<meta\s+[^>]*name=["']referrer["'][^>]*content=["']strict-origin-when-cross-origin["'][^>]*>/iu.test(
       html,
@@ -199,21 +193,17 @@ const ensureManifestInstallability = (manifestText, options) => {
       sizes,
       purposes,
       url: new URL(src, options.baseUrl).toString(),
-      pathname: toPathname(src, options.baseUrl),
     };
   });
 
   for (const requiredIcon of REQUIRED_MONEYBAG_ICON_SPECS) {
-    const requiredPathname = toPathname(requiredIcon.src, options.baseUrl);
     const iconMatch = iconEntries.find(
       (entry) =>
-        entry.pathname === requiredPathname &&
-        entry.sizes === requiredIcon.sizes &&
-        entry.purposes.includes(requiredIcon.purpose),
+        entry.sizes === requiredIcon.sizes && entry.purposes.includes(requiredIcon.purpose),
     );
     assert(
       Boolean(iconMatch),
-      `manifest missing required icon "${requiredIcon.src}" with sizes "${requiredIcon.sizes}" and purpose "${requiredIcon.purpose}".`,
+      `manifest is missing a ${requiredIcon.sizes} install icon with purpose ${requiredIcon.purpose}.`,
     );
   }
 

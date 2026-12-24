@@ -86,7 +86,8 @@ Restore the fixture baseline and clear the app's site data before each platform/
 
 Expected results:
 
-- The install name is Conspectus and the moneybag icon is used without clipping or a placeholder.
+- The install name is Conspectus and the moneybag icon is centered without clipping or a placeholder.
+  iOS keeps the icon of an existing installation, so remove and add the app again after an icon change.
 - The installed app opens the candidate route in standalone mode without browser chrome, a blank
   screen, or an out-of-scope redirect.
 - The second launch completes and shows the same app version/build identity as the tested candidate.
