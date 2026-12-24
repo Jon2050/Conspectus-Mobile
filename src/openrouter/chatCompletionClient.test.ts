@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OPENROUTER_CHAT_COMPLETIONS_URL,
   OPENROUTER_CHAT_COMPLETION_MAX_RESPONSE_CHARACTERS,
-  OpenRouterChatCompletionError,
   createOpenRouterChatCompletionClient,
   type OpenRouterChatCompletionRequest,
 } from './chatCompletionClient';
+import { OpenRouterRequestError } from './openRouterRequest';
 
 const createResponse = (payload: unknown, status = 200): Response =>
   new Response(JSON.stringify(payload), {
@@ -156,7 +156,7 @@ describe('createOpenRouterChatCompletionClient', () => {
       const error = await client.complete(textRequest()).catch((caught: unknown) => caught);
 
       expect(error).toMatchObject({ code: expectedCode, status });
-      expect(error).toBeInstanceOf(OpenRouterChatCompletionError);
+      expect(error).toBeInstanceOf(OpenRouterRequestError);
       expect(JSON.stringify(error)).not.toContain('secret-api-key');
       expect(String(error)).not.toContain('receipt content');
       expect(error).not.toHaveProperty('cause');

@@ -6,6 +6,7 @@ import {
   reconcileOpenRouterModelSelections,
   resolveTransferDerivationRules,
   toReadyOpenRouterReceiptConfiguration,
+  toStoredReadyDictationConfiguration,
   toStoredReadyOpenRouterReceiptConfiguration,
   type StoredOpenRouterReceiptSettings,
 } from './openRouterReceiptConfiguration';
@@ -125,6 +126,32 @@ describe('OpenRouter receipt configuration', () => {
       visionReasoning: { enabled: false },
       transferReasoning: { enabled: true, effort: 'high' },
     });
+  });
+
+  it('drops a speech model only when a loaded speech catalog no longer offers it', () => {
+    const configured = settings({ transcriptionModelId: 'speech-model' });
+    const speechCatalog = (id: string): OpenRouterCompatibleModelCatalog => ({
+      ...catalog(),
+      transcriptionModels: [{ id, name: id, pricePerHour: 0.1, typicalSeconds: 0.6 }],
+    });
+
+    expect(reconcileOpenRouterModelSelections(configured, catalog())).toEqual(configured);
+    expect(reconcileOpenRouterModelSelections(configured, speechCatalog('speech-model'))).toEqual(
+      configured,
+    );
+    expect(reconcileOpenRouterModelSelections(configured, speechCatalog('other'))).toEqual(
+      settings(),
+    );
+  });
+
+  it('allows dictation without a vision model and typed dictation without a speech model', () => {
+    expect(toStoredReadyDictationConfiguration(settings({ visionModelId: null }))).toMatchObject({
+      apiKey: 'secret-key',
+      transcriptionModelId: null,
+      transferModelId: 'shared-model',
+      transferRules: DEFAULT_TRANSFER_DERIVATION_RULES.text,
+    });
+    expect(toStoredReadyDictationConfiguration(settings({ transferModelId: null }))).toBeNull();
   });
 
   it('is not ready when either saved model is absent from the current role catalog', () => {

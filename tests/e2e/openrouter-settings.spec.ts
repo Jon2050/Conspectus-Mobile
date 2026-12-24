@@ -2,6 +2,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 
 import { appPath, installMockAuthClient, expandSettingsSections } from './support/app-test-harness';
+import { installSpeechCatalogRoute } from './support/receipt-test-harness';
 
 // Catalog mocks must remain effective after reload, including in WebKit.
 // Service-worker lifecycle is exercised separately by the PWA suite.
@@ -96,6 +97,7 @@ const installCatalogRoute = async (
   const requests: Request[] = [];
   let responseIndex = 0;
 
+  await installSpeechCatalogRoute(page);
   await page.route('https://openrouter.ai/api/v1/models/user', async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') {

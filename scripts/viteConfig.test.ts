@@ -100,9 +100,9 @@ describe('manifest shortcuts', () => {
 
     expect(shortcuts.map(({ name, url }) => [name, url])).toEqual([
       ['Bon scannen', '/previews/test/#/add?mode=receipt&preselectLast=1'],
+      ['Transfer diktieren', '/previews/test/#/add?mode=dictate'],
       ['Neuer Transfer', '/previews/test/#/add?mode=manual'],
-      ['Schnellvorlage 1', '/previews/test/#/add?templateIndex=0'],
-      ['Schnellvorlage 2', '/previews/test/#/add?templateIndex=1'],
+      ['Schnellvorlage', '/previews/test/#/add?templateIndex=0'],
     ]);
     for (const icon of shortcuts.flatMap((shortcut) => shortcut.icons)) {
       expect(fs.existsSync(path.join('public', icon.src))).toBe(true);

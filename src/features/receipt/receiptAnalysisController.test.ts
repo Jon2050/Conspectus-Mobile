@@ -1,6 +1,6 @@
 // Verifies two completions without metadata requests, partial review, failures and stale-run safety.
 import { describe, expect, it, vi } from 'vitest';
-import { OpenRouterChatCompletionError, type OpenRouterChatCompletionErrorCode } from '@openrouter';
+import { OpenRouterRequestError, type OpenRouterRequestErrorCode } from '@openrouter';
 import { createReceiptAnalysisController } from './receiptAnalysisController';
 import { toStoredReadyOpenRouterReceiptConfiguration } from './openRouterReceiptConfiguration';
 import { createOpenRouterSettingsStore } from './openRouterSettingsStore';
@@ -215,7 +215,7 @@ describe('receipt analysis controller', () => {
     async (stage) => {
       const complete = vi.fn();
       if (stage === 2) complete.mockResolvedValueOnce(JSON.stringify(extraction));
-      complete.mockRejectedValueOnce(new OpenRouterChatCompletionError('model_unavailable', 404));
+      complete.mockRejectedValueOnce(new OpenRouterRequestError('model_unavailable', 404));
       const controller = createReceiptAnalysisController({ completionClient: { complete } });
       const request = input();
       const before = JSON.stringify(request.configuration);
@@ -233,7 +233,7 @@ describe('receipt analysis controller', () => {
     },
   );
 
-  it.each<OpenRouterChatCompletionErrorCode>([
+  it.each<OpenRouterRequestErrorCode>([
     'auth_error',
     'rate_limited',
     'network_error',
@@ -243,7 +243,7 @@ describe('receipt analysis controller', () => {
     'invalid_response',
     'over_limit',
   ])('normalizes %s without provider details or retries', async (code) => {
-    const complete = vi.fn().mockRejectedValue(new OpenRouterChatCompletionError(code, 503));
+    const complete = vi.fn().mockRejectedValue(new OpenRouterRequestError(code, 503));
     const controller = createReceiptAnalysisController({ completionClient: { complete } });
     const request = input();
     await expect(controller.start(request, new AbortController().signal)).rejects.toMatchObject({

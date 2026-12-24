@@ -1,7 +1,7 @@
 // Verifies defensive parsing of shortcut, share-target and deep-link parameters on #/add.
 import { describe, expect, it } from 'vitest';
 
-import { NEW_TRANSFER_HASH, RECEIPT_SCAN_HASH } from '../pwaEntryPoints';
+import { DICTATE_TRANSFER_HASH, NEW_TRANSFER_HASH, RECEIPT_SCAN_HASH } from '../pwaEntryPoints';
 import { parseAddRouteRequest, toTemplateHash } from './addRouteRequest';
 
 describe('parseAddRouteRequest', () => {
@@ -44,6 +44,10 @@ describe('parseAddRouteRequest', () => {
       template: null,
       prefill: null,
     });
+  });
+
+  it('opens the dictation view', () => {
+    expect(parseAddRouteRequest(DICTATE_TRANSFER_HASH)).toEqual({ mode: 'dictate' });
   });
 
   it('round-trips template IDs and reads zero-based template slots', () => {

@@ -78,8 +78,10 @@
     DEFAULT_TRANSFER_DERIVATION_RULES,
     discardSharedReceipt,
     openRouterSettingsStore,
+    toStoredReadyDictationConfiguration,
     toStoredReadyOpenRouterReceiptConfiguration,
     validateReceiptSetup,
+    type ReadyDictationConfiguration,
     type ReceiptAnalysisController,
     type ReceiptCaptureController,
     type ReceiptTransferPreparationController,
@@ -205,6 +207,11 @@
     return settings === null
       ? null
       : (toStoredReadyOpenRouterReceiptConfiguration(settings)?.transferRules ?? null);
+  };
+  const resolveDictationConfiguration = (): ReadyDictationConfiguration | null => {
+    const accountId = resolveAppAuthClient().getSession().account?.homeAccountId;
+    const settings = accountId ? openRouterSettingsStore.read(accountId) : null;
+    return settings === null ? null : toStoredReadyDictationConfiguration(settings);
   };
   const clearAddRequest = (): void => {
     addRequest = null;
@@ -895,6 +902,7 @@
           saveController={addTransferSaveController}
           receiptCaptureController={effectiveReceiptCaptureController}
           {resolveReceiptRules}
+          {resolveDictationConfiguration}
           request={addRequest}
           onRequestConsumed={handleAddRequestConsumed}
           opensCameraOnRequest={!cameraWasOpenedByMenu}

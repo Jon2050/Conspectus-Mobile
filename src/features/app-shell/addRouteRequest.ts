@@ -24,7 +24,11 @@ export interface AddManualRequest {
   readonly prefill: Partial<AddTransferPrefill> | null;
 }
 
-export type AddRouteRequest = AddReceiptRequest | AddManualRequest;
+export interface AddDictationRequest {
+  readonly mode: 'dictate';
+}
+
+export type AddRouteRequest = AddReceiptRequest | AddManualRequest | AddDictationRequest;
 
 const MAX_TEXT_LENGTH = 200;
 const MAX_TEMPLATE_INDEX = 99;
@@ -93,6 +97,8 @@ export const parseAddRouteRequest = (hash: string): AddRouteRequest | null => {
       sharedErrorCode: SHARED_RECEIPT_ERROR_CODES.find((code) => code === sharedError) ?? null,
     };
   }
+
+  if (parameters.get('mode') === 'dictate') return { mode: 'dictate' };
 
   const template = parseTemplate(parameters);
   const prefill = parsePrefill(parameters);

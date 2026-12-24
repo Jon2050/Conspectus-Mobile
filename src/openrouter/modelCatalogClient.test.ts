@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   OPENROUTER_INTELLIGENCE_BENCHMARKS_URL,
+  OPENROUTER_TRANSCRIPTION_MODELS_URL,
   OPENROUTER_USER_MODELS_URL,
   OpenRouterCatalogError,
   createOpenRouterModelCatalogClient,
@@ -57,7 +58,7 @@ describe('createOpenRouterModelCatalogClient', () => {
     const rejected = expect(request).rejects.toMatchObject({ code: 'aborted' });
     controller.abort();
     await rejected;
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     for (const [, init] of fetchMock.mock.calls) expect(init?.signal?.aborted).toBe(true);
   });
 
@@ -74,7 +75,7 @@ describe('createOpenRouterModelCatalogClient', () => {
       await assertion;
       expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
       expect(fetchMock.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
@@ -100,6 +101,7 @@ describe('createOpenRouterModelCatalogClient', () => {
           },
         ],
         benchmarksUnavailable: true,
+        transcriptionModels: [],
       });
       const benchmarksCall = fetchMock.mock.calls.find(
         ([url]) => String(url) === OPENROUTER_INTELLIGENCE_BENCHMARKS_URL,
@@ -123,7 +125,7 @@ describe('createOpenRouterModelCatalogClient', () => {
       await vi.advanceTimersByTimeAsync(100);
       await assertion;
       expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
@@ -145,10 +147,14 @@ describe('createOpenRouterModelCatalogClient', () => {
       ],
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     const urls = fetchMock.mock.calls.map(([url]) => String(url)).sort();
     expect(urls).toEqual(
-      [OPENROUTER_INTELLIGENCE_BENCHMARKS_URL, OPENROUTER_USER_MODELS_URL].sort(),
+      [
+        OPENROUTER_INTELLIGENCE_BENCHMARKS_URL,
+        OPENROUTER_TRANSCRIPTION_MODELS_URL,
+        OPENROUTER_USER_MODELS_URL,
+      ].sort(),
     );
     for (const [url, init] of fetchMock.mock.calls) {
       expect(init).toMatchObject({
@@ -164,6 +170,33 @@ describe('createOpenRouterModelCatalogClient', () => {
       expect(init).not.toHaveProperty('body');
       expect(String(url)).not.toContain('secret-api-key');
     }
+  });
+
+  it('loads speech models separately and reports them as unknown when that request fails', async () => {
+    const speechResponse = () =>
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: 'cohere/transcribe-2',
+              name: 'Cohere: Transcribe 2',
+              pricing: { prompt: '0.000025', completion: '0' },
+            },
+          ],
+        }),
+      );
+    const load = (speech: () => Response) =>
+      createOpenRouterModelCatalogClient({
+        fetch: async (url) =>
+          String(url) === OPENROUTER_TRANSCRIPTION_MODELS_URL ? speech() : catalogResponse(),
+      }).load('secret-api-key');
+
+    await expect(load(speechResponse)).resolves.toMatchObject({
+      transcriptionModels: [{ id: 'cohere/transcribe-2' }],
+    });
+    const degraded = await load(() => new Response('down', { status: 503 }));
+    expect(degraded.transferModels).toHaveLength(1);
+    expect(degraded.transcriptionModels).toBeUndefined();
   });
 
   it('falls back to free models only when the benchmarks request fails', async () => {
@@ -184,6 +217,7 @@ describe('createOpenRouterModelCatalogClient', () => {
         },
       ],
       benchmarksUnavailable: true,
+      transcriptionModels: [],
     });
   });
 

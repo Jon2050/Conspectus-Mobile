@@ -98,6 +98,13 @@
   line-height: 1.25;
 }
 
+.receipt-capture-actions__icon-button {
+  flex: none;
+  width: 3rem;
+  padding: 0;
+  color: var(--accent);
+}
+
 @media (max-width: 23.4rem) {
   .receipt-capture-actions__button {
     gap: 0.3rem;
@@ -338,6 +345,17 @@
 
 .add-transfer-form__action {
   width: 100%;
+}
+
+/* A dictated transfer only needs a glance, so Save stays reachable without scrolling. */
+.add-transfer-form__actions--sticky {
+  position: sticky;
+  bottom: -0.5rem;
+  z-index: 1;
+  margin-bottom: -0.5rem;
+  padding-block: 0.6rem 0.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-strong);
 }
 
 .add-transfer-form__field,

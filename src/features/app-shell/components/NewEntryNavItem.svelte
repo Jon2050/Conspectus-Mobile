@@ -2,7 +2,11 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { NEW_TRANSFER_HASH, RECEIPT_SCAN_HASH } from '../../pwaEntryPoints';
+  import {
+    DICTATE_TRANSFER_HASH,
+    NEW_TRANSFER_HASH,
+    RECEIPT_SCAN_HASH,
+  } from '../../pwaEntryPoints';
   import { toTemplateHash } from '../addRouteRequest';
   import type { ManualTransferTemplate } from '../manualTransferTemplateStore';
   import ActionIcon from './ActionIcon.svelte';
@@ -159,6 +163,7 @@
   anchorElement={itemElement}
   {templates}
   onNewTransfer={() => navigate(NEW_TRANSFER_HASH)}
+  onDictate={() => navigate(DICTATE_TRANSFER_HASH)}
   onScanReceipt={scanReceipt}
   onSelectTemplate={(templateId) => navigate(toTemplateHash(templateId))}
 />

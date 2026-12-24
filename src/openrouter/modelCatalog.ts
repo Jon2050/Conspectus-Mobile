@@ -3,6 +3,7 @@ import {
   parseOpenRouterReasoningCapabilities,
   type OpenRouterReasoningCapabilities,
 } from './reasoning';
+import type { OpenRouterTranscriptionModelOption } from './transcriptionModels';
 export interface OpenRouterModelOption {
   readonly id: string;
   readonly name: string;
@@ -17,6 +18,8 @@ export interface OpenRouterCompatibleModelCatalog {
   readonly visionModels: readonly OpenRouterModelOption[];
   readonly transferModels: readonly OpenRouterModelOption[];
   readonly benchmarksUnavailable?: boolean;
+  /** Undefined when the speech catalog could not be loaded; saved selections then stay valid. */
+  readonly transcriptionModels?: readonly OpenRouterTranscriptionModelOption[];
 }
 
 export class OpenRouterCatalogResponseError extends Error {

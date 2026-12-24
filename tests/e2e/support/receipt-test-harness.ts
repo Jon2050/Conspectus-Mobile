@@ -92,6 +92,40 @@ export const installReadyReceiptConfiguration = async (page: Page): Promise<void
   });
 };
 
+export const SPEECH_MODEL_ID = 'microsoft/mai-transcribe-2.5';
+
+export const installSpeechCatalogRoute = (page: Page): Promise<void> =>
+  page.route(/\/api\/v1\/models\/user\?output_modalities=transcription$/u, (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 200,
+      contentType: 'application/json',
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'authorization,content-type',
+        'Access-Control-Allow-Methods': 'GET,OPTIONS',
+      },
+      body: JSON.stringify({
+        data: [
+          {
+            id: SPEECH_MODEL_ID,
+            name: 'Microsoft AI: MAI-Transcribe 2.5',
+            pricing: { prompt: '0.1', completion: '0' },
+          },
+          {
+            id: 'mistralai/voxtral-mini-transcribe-3-1',
+            name: 'Mistral: Voxtral Mini Transcribe 3.1',
+            pricing: { prompt: '0.0000583333', completion: '0' },
+          },
+          {
+            id: 'fish-audio/transcribe-2-pro:free',
+            name: 'Fish Audio: Transcribe 2 Pro (free)',
+            pricing: { prompt: '0', completion: '0' },
+          },
+        ],
+      }),
+    }),
+  );
+
 export const installReceiptAnalysisRoutes = async (
   page: Page,
   completionBodies: readonly unknown[],
@@ -101,6 +135,7 @@ export const installReceiptAnalysisRoutes = async (
   const catalogRequests: Request[] = [];
   const completionRequests: Request[] = [];
 
+  await installSpeechCatalogRoute(page);
   await page.route('https://openrouter.ai/api/v1/models/user', async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') {
