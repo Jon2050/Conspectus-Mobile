@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Enforces aggregate raw and gzip budgets for every JavaScript and CSS file in a build.
+// The on-demand PDF runtime has its own budget and never offsets the application budget.
 import fs from 'node:fs';
 import path from 'node:path';
 import { constants as zlibConstants, gzipSync } from 'node:zlib';
@@ -8,13 +9,19 @@ const DEFAULT_DIST_PATH = 'dist';
 const DEFAULT_BUDGET_CONFIG_PATH = 'bundle-size-budgets.json';
 const OPTIMIZATION_GUIDE = 'docs/CI-CD-Pipelines.md#bundle-size-budgets';
 
+const PDF_RUNTIME_PATTERN = /^assets\/(?:receiptPdfDecoder|pdf\.worker)[^/]*\.js$/u;
+
 const ASSET_CLASSES = {
   javascript: {
-    extension: '.js',
+    includes: (filePath) => filePath.endsWith('.js') && !PDF_RUNTIME_PATTERN.test(filePath),
     label: 'JavaScript',
   },
+  pdfRuntime: {
+    includes: (filePath) => PDF_RUNTIME_PATTERN.test(filePath),
+    label: 'PDF runtime (on demand)',
+  },
   css: {
-    extension: '.css',
+    includes: (filePath) => filePath.endsWith('.css'),
     label: 'CSS',
   },
 };
@@ -101,9 +108,9 @@ const collectFiles = (directoryPath) => {
 const toRelativeDisplayPath = (distPath, filePath) =>
   path.relative(distPath, filePath).split(path.sep).join('/');
 
-const measureFiles = (distPath, extension) =>
+const measureFiles = (distPath, includes) =>
   collectFiles(distPath)
-    .filter((filePath) => path.extname(filePath).toLowerCase() === extension)
+    .filter((filePath) => includes(toRelativeDisplayPath(distPath, filePath)))
     .sort((left, right) => left.localeCompare(right))
     .map((filePath) => {
       const content = fs.readFileSync(filePath);
@@ -174,7 +181,7 @@ const main = () => {
   const violations = [];
 
   for (const [assetClass, definition] of Object.entries(ASSET_CLASSES)) {
-    const files = measureFiles(distPath, definition.extension);
+    const files = measureFiles(distPath, definition.includes);
     const totals = {
       rawBytes: sumMetric(files, 'rawBytes'),
       gzipBytes: sumMetric(files, 'gzipBytes'),

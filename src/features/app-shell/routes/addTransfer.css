@@ -74,6 +74,53 @@
   font-size: 0.84rem;
 }
 
+.add-transfer-form__notice {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-strong));
+  font-size: 0.9rem;
+}
+
+.receipt-capture-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.receipt-capture-actions__button {
+  flex: 1 1 auto;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-inline: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+@media (max-width: 23.4rem) {
+  .receipt-capture-actions__button {
+    gap: 0.3rem;
+    padding-inline: 0.35rem;
+    font-size: 0.8rem;
+  }
+}
+
+.receipt-launch {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.receipt-launch__camera {
+  gap: 0.5rem;
+}
+
+.receipt-launch__camera:focus-visible {
+  /* Inset, because the scrolling sheet clips anything outside the button. */
+  outline: 2px solid #ffffff;
+  outline-offset: -5px;
+}
+
 .receipt-photo-menu {
   width: min(20rem, calc(100vw - 2rem));
   padding: 0.75rem;

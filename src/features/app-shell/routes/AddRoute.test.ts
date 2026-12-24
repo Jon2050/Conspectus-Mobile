@@ -189,9 +189,9 @@ describe('AddRoute component', () => {
     expect(body).toContain('aria-controls="receipt-image-capture"');
     expect(body).not.toContain('data-testid="receipt-photo-menu"');
     expect(body).not.toContain('data-testid="receipt-camera-input"');
-    expect(body).toContain('Foto aufnehmen oder hochladen');
+    expect(body).toContain('Foto oder PDF');
     expect(body).toMatch(
-      /data-testid="receipt-image-input"[^>]*type="file"[^>]*accept="image\/\*"/,
+      /data-testid="receipt-image-input"[^>]*type="file"[^>]*accept="image\/\*,application\/pdf"/,
     );
     expect(body).not.toMatch(/data-testid="receipt-image-input"[^>]*\bcapture=/);
     expect(body).not.toContain('multiple');

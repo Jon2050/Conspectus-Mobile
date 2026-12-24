@@ -1,7 +1,14 @@
 <!-- Displays receipt capture and progress; the route owns all workflow transitions. -->
 <script lang="ts">
   import { _ } from 'svelte-i18n';
-  import type { ReceiptCaptureController, ReceiptTransferPreparationState } from '../../receipt';
+  import { tick } from 'svelte';
+  import {
+    RECEIPT_FILE_ACCEPT,
+    receiptClipboardIsAvailable,
+    type ReceiptCaptureController,
+    type ReceiptTransferPreparationState,
+  } from '../../receipt';
+  import ActionIcon from '../components/ActionIcon.svelte';
   import {
     formatLocalizedAccountName,
     type AddTransferAccountOption,
@@ -11,6 +18,8 @@
   import ReceiptReviewForm from './ReceiptReviewForm.svelte';
   import LastUsedAccountButton from './LastUsedAccountButton.svelte';
   let {
+    launch = null,
+    pasteReceipt,
     receiptCaptureIsDisabled,
     receiptFileSelectionIsDisabled,
     receiptWorkflowIsActive,
@@ -29,6 +38,9 @@
     lastUsedSourceAccount = null,
     onSelectLastUsedSourceAccount = () => {},
   }: {
+    /** Set when a shortcut requested the receipt workflow instead of the manual form. */
+    launch?: { readonly preselectLastAccount: boolean; readonly opensCamera: boolean } | null;
+    pasteReceipt: () => Promise<void>;
     receiptCaptureIsDisabled: boolean;
     receiptFileSelectionIsDisabled: boolean;
     receiptWorkflowIsActive: boolean;
@@ -51,9 +63,13 @@
   let receiptCameraInputElement = $state<HTMLInputElement | null>(null);
   let receiptFileInputElement = $state<HTMLInputElement | null>(null);
   let sourceMenuElement = $state<HTMLDivElement | null>(null);
+  let launchCameraButtonElement = $state<HTMLButtonElement | null>(null);
+  let launchIsHandled = false;
+  const clipboardIsAvailable = receiptClipboardIsAvailable();
   // Keep the established native picker on iOS and desktop; Android needs an explicit camera choice.
   const useAndroidSourceMenu =
     typeof navigator !== 'undefined' && /\bAndroid\b/i.test(navigator.userAgent);
+  const actionIsDisabled = $derived(receiptCaptureController === null || receiptCaptureIsDisabled);
   const fileInputIsDisabled = $derived(
     receiptFileSelectionIsDisabled ||
       (receiptWorkflowIsActive &&
@@ -68,6 +84,20 @@
 
   $effect(() => {
     if (receiptCaptureIsDisabled || receiptWorkflowIsActive) sourceMenuElement?.hidePopover();
+  });
+
+  $effect(() => {
+    if (launch === null) {
+      launchIsHandled = false;
+      return;
+    }
+    if (launchIsHandled || actionIsDisabled || launchCameraButtonElement === null) return;
+    launchIsHandled = true;
+    // Startup usually outlives the tap that launched the app; then the focused button is one tap.
+    if (launch.opensCamera && navigator.userActivation?.isActive) {
+      openReceiptCapture(receiptCameraInputElement);
+    }
+    void tick().then(() => launchCameraButtonElement?.focus({ preventScroll: true }));
   });
 </script>
 
@@ -86,7 +116,7 @@
       {$_('addTransfer.receipt.correction')}
     </p>
   </details>
-  {#if useAndroidSourceMenu}
+  {#if useAndroidSourceMenu || launch !== null}
     <input
       bind:this={receiptCameraInputElement}
       id="receipt-camera-capture"
@@ -105,25 +135,80 @@
     id="receipt-image-capture"
     data-testid="receipt-image-input"
     type="file"
-    accept="image/*"
+    accept={RECEIPT_FILE_ACCEPT}
     hidden
     disabled={fileInputIsDisabled}
     onchange={handleReceiptFileChange}
     oncancel={handleReceiptFileCancel}
   />
-  {#if !receiptWorkflowIsActive}
-    <button
-      type="button"
-      class="app-button app-button--secondary add-transfer-form__action"
-      data-testid="receipt-photo-button"
-      popovertarget={useAndroidSourceMenu ? 'receipt-photo-menu' : undefined}
-      aria-controls={useAndroidSourceMenu ? undefined : 'receipt-image-capture'}
-      onclick={useAndroidSourceMenu ? undefined : () => openReceiptCapture(receiptFileInputElement)}
-      disabled={receiptCaptureController === null || receiptCaptureIsDisabled}
-    >
-      <span aria-hidden="true">📷</span>
-      {$_('addTransfer.receipt.action')}
-    </button>
+  {#snippet clipboardButton()}
+    {#if clipboardIsAvailable}
+      <button
+        type="button"
+        class="app-button app-button--secondary receipt-capture-actions__button"
+        data-testid="receipt-clipboard-button"
+        disabled={actionIsDisabled}
+        onclick={() => void pasteReceipt()}
+      >
+        <ActionIcon name="clipboard" />
+        {$_('addTransfer.receipt.clipboardAction')}
+      </button>
+    {/if}
+  {/snippet}
+  {#if !receiptWorkflowIsActive && launch !== null}
+    <div class="receipt-launch" data-testid="receipt-launch">
+      <button
+        bind:this={launchCameraButtonElement}
+        type="button"
+        class="app-button app-button--primary receipt-launch__camera"
+        data-testid="receipt-launch-camera"
+        aria-controls="receipt-camera-capture"
+        disabled={actionIsDisabled}
+        onclick={() => openReceiptCapture(receiptCameraInputElement)}
+      >
+        <ActionIcon name="camera" />
+        {$_('addTransfer.receipt.launch.openCamera')}
+      </button>
+      <div class="receipt-capture-actions">
+        <button
+          type="button"
+          class="app-button app-button--secondary receipt-capture-actions__button"
+          data-testid="receipt-launch-file"
+          aria-controls="receipt-image-capture"
+          disabled={actionIsDisabled}
+          onclick={() => openReceiptCapture(receiptFileInputElement)}
+        >
+          <ActionIcon name="file" />
+          {$_('addTransfer.receipt.launch.selectFile')}
+        </button>
+        {@render clipboardButton()}
+      </div>
+      {#if launch.preselectLastAccount && lastUsedSourceAccount !== null}
+        <p class="add-transfer-form__receipt-hint" data-testid="receipt-launch-account">
+          {$_('addTransfer.receipt.launch.account', {
+            values: { account: formatLocalizedAccountName(lastUsedSourceAccount, $_) },
+          })}
+        </p>
+      {/if}
+    </div>
+  {:else if !receiptWorkflowIsActive}
+    <div class="receipt-capture-actions">
+      <button
+        type="button"
+        class="app-button app-button--secondary receipt-capture-actions__button"
+        data-testid="receipt-photo-button"
+        popovertarget={useAndroidSourceMenu ? 'receipt-photo-menu' : undefined}
+        aria-controls={useAndroidSourceMenu ? undefined : 'receipt-image-capture'}
+        onclick={useAndroidSourceMenu
+          ? undefined
+          : () => openReceiptCapture(receiptFileInputElement)}
+        disabled={actionIsDisabled}
+      >
+        <ActionIcon name="camera" />
+        {$_('addTransfer.receipt.action')}
+      </button>
+      {@render clipboardButton()}
+    </div>
     {#if useAndroidSourceMenu}
       <div
         bind:this={sourceMenuElement}
@@ -139,7 +224,7 @@
           class="app-button app-button--secondary add-transfer-form__action"
           data-testid="receipt-camera-action"
           aria-controls="receipt-camera-capture"
-          disabled={receiptCaptureController === null || receiptCaptureIsDisabled}
+          disabled={actionIsDisabled}
           onclick={() => selectPhotoSource(receiptCameraInputElement)}
         >
           {$_('addTransfer.receipt.captureAction')}
@@ -149,7 +234,7 @@
           class="app-button app-button--secondary add-transfer-form__action"
           data-testid="receipt-upload-action"
           aria-controls="receipt-image-capture"
-          disabled={receiptCaptureController === null || receiptCaptureIsDisabled}
+          disabled={actionIsDisabled}
           onclick={() => selectPhotoSource(receiptFileInputElement)}
         >
           {$_('addTransfer.receipt.uploadAction')}

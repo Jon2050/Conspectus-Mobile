@@ -6,6 +6,13 @@
     "add": "Neu",
     "settings": "Einstellungen"
   },
+  "newEntryMenu": {
+    "label": "Neuen Eintrag erfassen",
+    "open": "Schnellauswahl für neue Einträge öffnen",
+    "newTransfer": "Neuer Transfer",
+    "scanReceipt": "Bon scannen",
+    "templates": "Vorlagen"
+  },
   "appShell": {
     "signInAgain": "Erneut anmelden",
     "sessionExpiredTitle": "Microsoft-Sitzung abgelaufen",
@@ -91,11 +98,11 @@
     "close": "Schließen",
     "receipt": {
       "heading": "Kassenbon erfassen",
-      "description": "Fotografiere einen Kassenbon oder wähle ein vorhandenes Foto auf deinem Gerät aus.",
+      "description": "Fotografiere einen Kassenbon, wähle ein Bild oder PDF aus oder füge es aus der Zwischenablage ein.",
       "semanticRisk": "Die KI kann Felder falsch lesen oder Artikel falsch zuordnen. Prüfe die vorgeschlagenen Daten vor dem Speichern.",
-      "action": "Foto aufnehmen oder hochladen",
+      "action": "Foto oder PDF",
       "captureAction": "Foto aufnehmen",
-      "uploadAction": "Vorhandenes Foto auswählen",
+      "uploadAction": "Bild oder PDF auswählen",
       "integrationPending": "Die Belegverarbeitung ist derzeit nicht verfügbar.",
       "normalizing": "Foto wird sicher vorbereitet...",
       "stageOne": "Foto auslesen",
@@ -130,14 +137,23 @@
         "total_mismatch": "Die Transfersumme stimmt nicht exakt mit dem Bonbetrag überein. Starte mit einem neuen Foto."
       },
       "errors": {
-        "empty_file": "Das ausgewählte Bild ist leer. Nimm ein neues Foto auf.",
-        "source_too_large": "Das Foto ist zu groß. Nimm ein neues Foto mit höchstens 20 MB auf.",
+        "empty_file": "Die ausgewählte Datei ist leer. Wähle eine andere Datei oder nimm ein neues Foto auf.",
+        "source_too_large": "Die Datei ist zu groß. Verwende ein Bild oder PDF mit höchstens 20 MB.",
         "decode_failed": "Der Browser konnte dieses Foto nicht lesen. Wähle ein JPEG oder nimm ein neues, scharfes Foto auf.",
         "invalid_dimensions": "Das Foto hat ungültige Abmessungen. Nimm ein neues Foto auf.",
         "encode_failed": "Das Foto konnte nicht sicher vorbereitet werden. Nimm ein neues Foto auf.",
         "output_too_large": "Das vorbereitete Foto ist weiterhin zu groß. Nimm ein neues Foto mit geringerer Auflösung auf.",
         "configuration_unavailable": "Die Beleg-KI ist nicht vollständig eingerichtet. Prüfe API-Schlüssel und beide Modelle in den Einstellungen.",
-        "stage_one_failed": "Die Beleganalyse ist fehlgeschlagen. Starte mit einem neuen Foto erneut."
+        "stage_one_failed": "Die Beleganalyse ist fehlgeschlagen. Starte mit einem neuen Foto erneut.",
+        "pdf_encrypted": "Dieses PDF ist passwortgeschützt. Entferne den Schutz oder verwende einen Screenshot des Bons.",
+        "pdf_too_many_pages": "Dieses PDF hat mehr als 4 Seiten. Verwende einen Screenshot der Seiten mit dem Bon.",
+        "pdf_unavailable": "Die PDF-Verarbeitung konnte nicht geladen werden. Prüfe die Internetverbindung und installiere ein verfügbares App-Update.",
+        "pdf_unreadable": "Dieses PDF konnte nicht gelesen werden. Verwende einen Screenshot des Bons.",
+        "clipboard_denied": "Der Zugriff auf die Zwischenablage wurde nicht erlaubt. Tippe erneut und bestätige „Einfügen“.",
+        "clipboard_empty": "Die Zwischenablage ist leer. Kopiere zuerst ein Bild des Bons.",
+        "clipboard_unsupported": "In der Zwischenablage liegt kein lesbares Bild oder PDF. Wähle die Datei stattdessen direkt aus.",
+        "unsupported_file": "Dieses Dateiformat wird nicht unterstützt. Teile ein Bild (PNG, JPG) oder ein PDF.",
+        "shared_unavailable": "Die geteilte Datei ist nicht mehr verfügbar. Teile sie bitte erneut."
       },
       "analysisErrors": {
         "model_unavailable_extraction": "Das Visionmodell oder sein Endpoint ist nicht verfügbar. Wähle in den Beleg-KI-Einstellungen ein anderes Visionmodell.",
@@ -194,7 +210,6 @@
         "noItems": "Keine Artikel zugeordnet.",
         "moveItem": "Teiltransfer {number} zuordnen",
         "moveFailed": "Der Artikel konnte nicht verschoben werden, weil der Gruppenbetrag den unterstützten Wertebereich überschreitet.",
-
         "hint": "Prüfe die erkannten Daten. Du kannst alle Angaben vor dem Speichern bearbeiten. Das Zielkonto ist immer AUSGABEN.",
         "transfer": "Teiltransfer {number}",
         "category": "Kategorie {number}",
@@ -206,6 +221,14 @@
         "receiptTotal": "Erkannter Bon-Gesamtbetrag",
         "totalDifference": "Die Summe der Teilbeträge weicht vom erkannten Bon-Gesamtbetrag ab. Prüfe die Beträge vor dem Speichern.",
         "save": "Transfers speichern"
+      },
+      "clipboardAction": "Aus Zwischenablage",
+      "launch": {
+        "title": "Bon scannen",
+        "openCamera": "Kamera öffnen",
+        "selectFile": "Bild oder PDF",
+        "account": "Quellkonto: {account} (zuletzt verwendet). Du kannst es nach der Aufnahme ändern.",
+        "manual": "Manuell erfassen"
       }
     },
     "save": {
@@ -242,13 +265,19 @@
       "fromNotSpendings": "Transfer vom Konto AUSGABEN ist nicht erlaubt.",
       "toNotIncome": "Transfer auf das Konto EINNAHMEN ist nicht erlaubt.",
       "incomeToSpendingsInvalid": "Direkter Transfer von EINNAHMEN zu AUSGABEN ist nicht erlaubt."
+    },
+    "request": {
+      "blocked": "Die Schnellauswahl wurde nicht übernommen, weil noch ein Transfer oder Bon in Bearbeitung ist.",
+      "templateMissing": "Diese Vorlage gibt es nicht. Lege Vorlagen in den Einstellungen unter „Transfer-Vorlagen“ an.",
+      "referencesUnavailable": "Ein Konto oder eine Kategorie der Vorlage ist nicht mehr verfügbar. Prüfe die Auswahl."
     }
   },
   "settings": {
     "sections": {
       "database": "Datenbank",
       "receiptScanning": "Bon Scanning",
-      "display": "Ansicht & Start"
+      "display": "Ansicht & Start",
+      "templates": "Transfer-Vorlagen"
     },
     "display": {
       "startupTabLabel": "Startseite",
@@ -379,7 +408,7 @@
     "reset": {
       "button": "Lokale App-Daten zurücksetzen",
       "title": "Lokale App-Daten zurücksetzen?",
-      "description": "Hiermit werden die lokale DB-Dateibindung, zwischengespeicherte App-Daten und OpenRouter-Beleg-KI-Einstellungen auf diesem Gerät gelöscht. Deine Microsoft-Anmeldung bleibt erhalten.",
+      "description": "Hiermit werden die lokale DB-Dateibindung, zwischengespeicherte App-Daten, Transfer-Vorlagen und OpenRouter-Beleg-KI-Einstellungen auf diesem Gerät gelöscht. Deine Microsoft-Anmeldung bleibt erhalten.",
       "status": "Lokale App-Daten werden zurückgesetzt...",
       "cancel": "Abbrechen",
       "confirm": "Zurücksetzen bestätigen"
@@ -405,6 +434,23 @@
       "version": "Version",
       "builtReleased": "Erstellt / veröffentlicht",
       "unknown": "Unbekannt"
+    },
+    "templates": {
+      "description": "Speichere wiederkehrende Transfers als Vorlage. Halte in der Navigation „Neu“ gedrückt, um sie direkt zu öffnen.",
+      "empty": "Noch keine Vorlagen angelegt.",
+      "add": "Vorlage anlegen",
+      "edit": "Vorlage „{name}“ bearbeiten",
+      "createTitle": "Neue Vorlage",
+      "editTitle": "Vorlage bearbeiten",
+      "formHint": "Nur die Beschreibung ist nötig. Leere Felder ergänzt du beim Erfassen.",
+      "save": "Vorlage speichern",
+      "cancel": "Abbrechen",
+      "delete": "Vorlage löschen",
+      "confirmDeleteTitle": "Vorlage wirklich löschen?",
+      "confirmDeleteDescription": "Die Vorlage „{name}“ wird gelöscht. Bereits gespeicherte Transfers bleiben unverändert.",
+      "databaseRequired": "Vorlagen kannst du bearbeiten, sobald die Datenbank geladen ist.",
+      "shortcutHint": "Android: Die ersten beiden Vorlagen erreichst du auch, indem du das App-Symbol gedrückt hältst (Schnellvorlage 1 und 2).",
+      "storageFailed": "Die Änderung konnte auf diesem Gerät nicht gespeichert werden. Gib Speicherplatz frei und versuche es erneut."
     }
   },
   "loadingPlaceholder": {

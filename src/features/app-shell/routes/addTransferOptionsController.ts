@@ -41,12 +41,38 @@ const isDbRuntimeNotOpenError = (error: unknown): boolean =>
 export const shouldReloadAddTransferOptionsForSyncState = (syncState: SyncState): boolean =>
   syncState === 'synced' || syncState === 'stale' || syncState === 'offline';
 
+type AddTransferAccountQueries = Pick<
+  AccountQueryService,
+  'listAddTransferFromAccountOptions' | 'listAddTransferToAccountOptions'
+>;
+type AddTransferCategoryQueries = Pick<CategoryQueryService, 'listAllCategories'>;
+
+/** Reads all options synchronously; throws when the local database cannot be queried. */
+export const readAddTransferOptions = (
+  accountQueryService: AddTransferAccountQueries,
+  categoryQueryService: AddTransferCategoryQueries,
+): AddTransferOptionsState => ({
+  operation: 'ready',
+  fromAccountOptions: accountQueryService.listAddTransferFromAccountOptions().map((account) => ({
+    accountId: account.accountId,
+    name: account.name,
+    accountTypeId: account.accountTypeId,
+  })),
+  toAccountOptions: accountQueryService.listAddTransferToAccountOptions().map((account) => ({
+    accountId: account.accountId,
+    name: account.name,
+    accountTypeId: account.accountTypeId,
+  })),
+  categoryOptions: categoryQueryService.listAllCategories().map((category) => ({
+    categoryId: category.categoryId,
+    name: category.name,
+  })),
+  error: null,
+});
+
 export const createAddTransferOptionsController = (
-  accountQueryService: Pick<
-    AccountQueryService,
-    'listAddTransferFromAccountOptions' | 'listAddTransferToAccountOptions'
-  >,
-  categoryQueryService: Pick<CategoryQueryService, 'listAllCategories'>,
+  accountQueryService: AddTransferAccountQueries,
+  categoryQueryService: AddTransferCategoryQueries,
 ): AddTransferOptionsController => {
   let state: AddTransferOptionsState = INITIAL_STATE;
   const listeners = new Set<AddTransferOptionsStateListener>();
@@ -86,32 +112,7 @@ export const createAddTransferOptionsController = (
       });
 
       try {
-        const fromAccountOptions = accountQueryService
-          .listAddTransferFromAccountOptions()
-          .map((account) => ({
-            accountId: account.accountId,
-            name: account.name,
-            accountTypeId: account.accountTypeId,
-          }));
-        const toAccountOptions = accountQueryService
-          .listAddTransferToAccountOptions()
-          .map((account) => ({
-            accountId: account.accountId,
-            name: account.name,
-            accountTypeId: account.accountTypeId,
-          }));
-        const categoryOptions = categoryQueryService.listAllCategories().map((category) => ({
-          categoryId: category.categoryId,
-          name: category.name,
-        }));
-
-        updateState({
-          operation: 'ready',
-          fromAccountOptions,
-          toAccountOptions,
-          categoryOptions,
-          error: null,
-        });
+        updateState(readAddTransferOptions(accountQueryService, categoryQueryService));
       } catch (error) {
         if (isDbRuntimeNotOpenError(error)) {
           updateState({

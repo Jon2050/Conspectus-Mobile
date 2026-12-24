@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserReceiptImageCodec } from './browserReceiptImageCodec';
 import { createReceiptImageNormalizer } from './receiptImageNormalization';
 
-const createFile = (): File => ({ size: 128, type: 'image/heic' }) as File;
+const receiptFile = new File(['receipt'], 'receipt.heic', { type: 'image/heic' });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -18,11 +18,11 @@ describe('browser receipt image codec', () => {
     vi.stubGlobal('createImageBitmap', createBitmap);
 
     const decoded = await browserReceiptImageCodec.decode(
-      createFile(),
+      receiptFile,
       new AbortController().signal,
     );
 
-    expect(createBitmap).toHaveBeenCalledWith(createFile(), {
+    expect(createBitmap).toHaveBeenCalledWith(receiptFile, {
       imageOrientation: 'from-image',
     });
     expect(decoded).toMatchObject({ width: 3024, height: 4032, source: bitmap });
@@ -60,7 +60,7 @@ describe('browser receipt image codec', () => {
     vi.stubGlobal('Image', MockImage);
 
     const decoded = await browserReceiptImageCodec.decode(
-      createFile(),
+      receiptFile,
       new AbortController().signal,
     );
     expect(decoded).toMatchObject({ width: 1200, height: 1600 });
@@ -92,7 +92,7 @@ describe('browser receipt image codec', () => {
     vi.stubGlobal('Image', ThrowingImage);
 
     await expect(
-      browserReceiptImageCodec.decode(createFile(), new AbortController().signal),
+      browserReceiptImageCodec.decode(receiptFile, new AbortController().signal),
     ).rejects.toThrow('image loading failed');
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:receipt-photo');
   });
@@ -163,7 +163,7 @@ describe('browser receipt image codec', () => {
       encodeJpeg: browserReceiptImageCodec.encodeJpeg,
     });
     const abortController = new AbortController();
-    const normalization = normalizer.normalize(createFile(), abortController.signal);
+    const normalization = normalizer.normalize(receiptFile, abortController.signal);
     await vi.waitFor(() => expect(canvas.toBlob).toHaveBeenCalledOnce());
 
     abortController.abort();

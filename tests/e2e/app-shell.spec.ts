@@ -2235,8 +2235,8 @@ for (const keepControlledTab of [false, true]) {
           .replace(currentAsset, nextAssetName)
           .replace(currentSettingsAsset, nextSettingsAssetName)
           .replace(
-            /url:"index\.html",revision:"[^"]+"/u,
-            `url:"index.html",revision:"${createHash('md5').update(nextIndex).digest('hex')}"`,
+            /"revision":"[^"]+","url":"index\.html"/u,
+            `"revision":"${createHash('md5').update(nextIndex).digest('hex')}","url":"index.html"`,
           ),
       );
       await page.evaluate(() => {

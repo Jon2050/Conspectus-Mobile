@@ -149,15 +149,20 @@ HTML, manifests, and other asset types are outside the M8-04 JS/CSS budget scope
 The committed limits in [`bundle-size-budgets.json`](../bundle-size-budgets.json) are aggregate
 limits per asset class:
 
-| Asset class |               Raw limit |              Gzip limit |
-| ----------- | ----------------------: | ----------------------: |
-| JavaScript  |  1 MB (1,000,000 bytes) |  1 MB (1,000,000 bytes) |
-| CSS         | 0.25 MB (250,000 bytes) | 0.25 MB (250,000 bytes) |
+| Asset class |                Raw limit |              Gzip limit |
+| ----------- | -----------------------: | ----------------------: |
+| JavaScript  |   1 MB (1,000,000 bytes) |  1 MB (1,000,000 bytes) |
+| CSS         |  0.25 MB (250,000 bytes) | 0.25 MB (250,000 bytes) |
+| PDF runtime | 1.9 MB (1,900,000 bytes) |  0.6 MB (600,000 bytes) |
 
 These are the user-selected aggregate ceilings, using decimal MB rather than binary MiB.
 They replace incremental allowances for individual features. Gzip measurements remain visible,
 but use the same ceilings so there is no smaller compressed-size gate. All lazy and worker
 chunks still count; these totals do not represent startup download size or a runtime speed test.
+
+The PDF runtime (`receiptPdfDecoder` and the pdf.js worker) is the one separately budgeted exception.
+It is downloaded only when a PDF receipt is used and is not precached. Its limit never offsets the
+application JavaScript limit.
 
 Raw totals guard parse, storage, and uncompressed delivery cost. Gzip totals are calculated by
 compressing each emitted file independently and summing the results, matching separate network

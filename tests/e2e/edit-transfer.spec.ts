@@ -133,7 +133,7 @@ test('prefills every field and closing discards unsaved changes without receipt 
   await expect(page.getByTestId('add-transfer-category-1')).toHaveValue('1');
   await expect(page.getByTestId('add-transfer-category-2')).toHaveValue('-1');
   await expect(page.getByTestId('add-transfer-category-3')).toHaveValue('-1');
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
   await dialog.locator('.bottom-sheet__content').evaluate((element) => {
     element.scrollTop = 0;
   });

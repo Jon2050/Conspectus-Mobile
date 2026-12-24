@@ -45,6 +45,14 @@ export type {
   OpenRouterSettingsStore,
 } from './openRouterSettingsStore';
 export { browserReceiptImageCodec } from './browserReceiptImageCodec';
+export {
+  readReceiptFromClipboard,
+  receiptClipboardIsAvailable,
+  ReceiptClipboardError,
+} from './receiptClipboard';
+export type { ReceiptClipboardErrorCode } from './receiptClipboard';
+export { findReceiptFile, RECEIPT_FILE_ACCEPT } from './receiptFile';
+export { discardSharedReceipt, takeSharedReceipt } from './sharedReceiptHandoff';
 export { createReceiptImageNormalizer } from './receiptImageNormalization';
 export { createReceiptCaptureController } from './receiptCaptureController';
 export type {

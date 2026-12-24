@@ -1,5 +1,10 @@
-// Implements orientation-aware browser decoding and metadata-free canvas JPEG re-encoding.
-import type { DecodedReceiptImage, ReceiptImageCodec } from './receiptImageNormalization';
+// Implements orientation-aware image and PDF decoding plus metadata-free canvas JPEG re-encoding.
+import { isPdfFile } from './receiptFile';
+import {
+  ReceiptImageNormalizationError,
+  type DecodedReceiptImage,
+  type ReceiptImageCodec,
+} from './receiptImageNormalization';
 
 const throwIfAborted = (signal: AbortSignal): void => {
   if (signal.aborted) {
@@ -89,10 +94,19 @@ const decodeWithImageElement = (file: File, signal: AbortSignal): Promise<Decode
     }
   });
 
+const decodePdf = async (file: File, signal: AbortSignal): Promise<DecodedReceiptImage> => {
+  const { decodeReceiptPdf } = await import('./receiptPdfDecoder').catch(() => {
+    throw new ReceiptImageNormalizationError('pdf_unavailable');
+  });
+  throwIfAborted(signal);
+  return decodeReceiptPdf(file, signal);
+};
+
 const decodeReceiptImage = async (
   file: File,
   signal: AbortSignal,
 ): Promise<DecodedReceiptImage> => {
+  if (await isPdfFile(file)) return decodePdf(file, signal);
   try {
     return await decodeWithImageBitmap(file, signal);
   } catch (error) {

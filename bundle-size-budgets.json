@@ -1,9 +1,13 @@
 {
-  "description": "Defines the maximum raw and gzip bytes allowed for emitted JavaScript and CSS.",
+  "description": "Defines the maximum raw and gzip bytes allowed for emitted JavaScript and CSS. The PDF runtime is budgeted separately because it loads only when a PDF receipt is used.",
   "budgets": {
     "javascript": {
       "rawBytes": 1000000,
       "gzipBytes": 1000000
+    },
+    "pdfRuntime": {
+      "rawBytes": 1900000,
+      "gzipBytes": 600000
     },
     "css": {
       "rawBytes": 250000,

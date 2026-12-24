@@ -18,7 +18,12 @@
   } from '@shared';
   import {
     createReceiptTransferPreparationController,
+    discardSharedReceipt,
+    findReceiptFile,
     listReceiptSourceAccountOptions,
+    readReceiptFromClipboard,
+    ReceiptClipboardError,
+    takeSharedReceipt,
     validateReceiptSetup,
     DEFAULT_TRANSFER_DERIVATION_RULES,
   } from '../../receipt';
@@ -26,7 +31,9 @@
     ReceiptAnalysisController,
     ReceiptAnalysisState,
     ReceiptCaptureController,
+    ReceiptCaptureErrorCode,
     ReceiptCaptureState,
+    ReceiptClipboardErrorCode,
     ReceiptTransferPreparationController,
     ReceiptTransferPreparationError,
     ReceiptTransferPreparationState,
@@ -67,6 +74,17 @@
     type AddTransferSaveState,
   } from './addTransferSaveController';
   import { appLastUsedAccountsStore, type LastUsedAccountsStore } from '../lastUsedAccountsStore';
+  import type {
+    AddManualRequest,
+    AddReceiptRequest,
+    AddRouteRequest,
+    SharedReceiptErrorCode,
+  } from '../addRouteRequest';
+  import {
+    appManualTransferTemplateStore,
+    type ManualTransferTemplateStore,
+  } from '../manualTransferTemplateStore';
+  import { resolveAddTransferPrefill } from '../../transfers/addTransferPrefill';
 
   export let controller: AddTransferOptionsController = createAddTransferOptionsController(
     appAccountQueryService,
@@ -94,6 +112,13 @@
   } = () => ({ isAuthenticated: false, isVerifiedCurrent: false, contextKey: null });
   export let lastUsedAccountsStore: LastUsedAccountsStore = appLastUsedAccountsStore;
   export let lastUsedContextKey: string | null | undefined = undefined;
+  export let templateStore: ManualTransferTemplateStore = appManualTransferTemplateStore;
+  export let request: AddRouteRequest | null = null;
+  export let onRequestConsumed: () => void = () => {};
+  /** False when the quick-entry menu already opened the camera inside its own tap. */
+  export let opensCameraOnRequest = true;
+  export let capturedReceiptFile: File | null = null;
+  export let onCapturedReceiptConsumed: () => void = () => {};
 
   let isOpen = true;
   let componentHasMounted = false;
@@ -101,6 +126,14 @@
   let hasRequestedOptionsLoad = false;
   let formElement: HTMLFormElement | null = null;
   let receiptSetupError: ReceiptTransferPreparationError | null = null;
+  let receiptInputErrorCode:
+    | ReceiptCaptureErrorCode
+    | ReceiptClipboardErrorCode
+    | SharedReceiptErrorCode
+    | null = null;
+  let receiptLaunch: { preselectLastAccount: boolean; opensCamera: boolean } | null = null;
+  let lastConsumedEntry: AddRouteRequest | File | null = null;
+  let requestNotice: 'blocked' | 'templateMissing' | 'referencesUnavailable' | null = null;
   let optionsState: AddTransferOptionsState = controller.getState();
   let defaultAccountsApplied = false;
   let saveState: AddTransferSaveState = saveController.getState();
@@ -240,7 +273,9 @@
     receiptPreparationError ??
     receiptAnalysisError ??
     (receiptCaptureState.errorCode === null
-      ? null
+      ? receiptInputErrorCode === null
+        ? null
+        : $_(`addTransfer.receipt.errors.${receiptInputErrorCode}`)
       : $_(`addTransfer.receipt.errors.${receiptCaptureState.errorCode}`));
   $: effectiveFormError =
     formError ??
@@ -275,6 +310,7 @@
     if (validationErrors.length > 0) {
       validationErrors = [];
     }
+    requestNotice = null;
     clearFieldHighlights(formElement);
   };
 
@@ -321,11 +357,13 @@
   };
 
   const checkReceiptSetup = (): boolean => {
-    receiptSetupError = validateReceiptSetup(
-      optionsState,
-      resolveReceiptRules() === DEFAULT_TRANSFER_DERIVATION_RULES.text,
-    );
-    return receiptSetupError === null;
+    const rules = resolveReceiptRules();
+    receiptSetupError =
+      rules === null
+        ? null
+        : validateReceiptSetup(optionsState, rules === DEFAULT_TRANSFER_DERIVATION_RULES.text);
+    receiptInputErrorCode = rules === null ? 'configuration_unavailable' : null;
+    return rules !== null && receiptSetupError === null;
   };
 
   const openReceiptCapture = (input: HTMLInputElement | null): void => {
@@ -338,8 +376,11 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.item(0) ?? null;
     input.value = '';
+    if (file !== null) startReceiptCapture(file);
+  };
+
+  const startReceiptCapture = (file: File): void => {
     if (
-      file === null ||
       receiptCaptureController === null ||
       receiptFileSelectionIsDisabled ||
       !checkReceiptSetup()
@@ -350,7 +391,114 @@
     clearValidation();
     receiptCommitController.reset();
     receiptPreparationController.beginRun();
+    if (receiptLaunch?.preselectLastAccount && lastUsedReceiptSourceAccount !== null) {
+      receiptPreparationController.selectSourceAccount(
+        lastUsedReceiptSourceAccount.accountId,
+        optionsState,
+      );
+    }
     void receiptCaptureController.capture(file);
+  };
+
+  const pasteReceipt = async (): Promise<void> => {
+    if (receiptCaptureIsDisabled || !checkReceiptSetup()) return;
+    try {
+      const file = await readReceiptFromClipboard();
+      if (!componentIsDestroyed) startReceiptCapture(file);
+    } catch (error) {
+      receiptInputErrorCode =
+        error instanceof ReceiptClipboardError ? error.code : 'clipboard_unsupported';
+    }
+  };
+
+  const handlePaste = (event: ClipboardEvent): void => {
+    if (receiptWorkflowIsActive || receiptCaptureIsDisabled) return;
+    const file = findReceiptFile(event.clipboardData?.files ?? []);
+    if (file === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    startReceiptCapture(file);
+  };
+
+  const applyManualRequest = ({ template, prefill }: AddManualRequest): void => {
+    receiptLaunch = null;
+    const templates =
+      effectiveLastUsedContextKey === null
+        ? []
+        : ($templateStore[effectiveLastUsedContextKey] ?? []);
+    const selectedTemplate =
+      template === null
+        ? undefined
+        : 'id' in template
+          ? templates.find((candidate) => candidate.id === template.id)
+          : templates[template.index];
+    const templateIsMissing = template !== null && selectedTemplate === undefined;
+    if (templateIsMissing) requestNotice = 'templateMissing';
+    if (selectedTemplate === undefined && prefill === null) return;
+
+    const resolved = resolveAddTransferPrefill(
+      {
+        name: '',
+        buyplace: '',
+        amountCents: null,
+        fromAccountId: null,
+        toAccountId: null,
+        categoryIds: [],
+        ...selectedTemplate,
+        ...prefill,
+      },
+      optionsState,
+    );
+    fields = withDefaultAccounts(resolved.fields);
+    if (resolved.hasUnavailableReferences && !templateIsMissing) {
+      requestNotice = 'referencesUnavailable';
+    }
+  };
+
+  const applyReceiptRequest = async (receiptRequest: AddReceiptRequest): Promise<void> => {
+    const launch = {
+      preselectLastAccount: receiptRequest.preselectLastAccount,
+      opensCamera:
+        opensCameraOnRequest &&
+        !receiptRequest.hasSharedFile &&
+        receiptRequest.sharedErrorCode === null,
+    };
+    receiptLaunch = launch;
+    receiptInputErrorCode =
+      resolveReceiptRules() === null ? 'configuration_unavailable' : receiptRequest.sharedErrorCode;
+    if (!receiptRequest.hasSharedFile) return;
+
+    const file = await takeSharedReceipt();
+    // Another entry or the switch to manual input may have replaced this launch meanwhile.
+    if (componentIsDestroyed || receiptLaunch !== launch || receiptInputErrorCode !== null) return;
+    if (file === null || receiptFileSelectionIsDisabled) {
+      receiptInputErrorCode = 'shared_unavailable';
+    } else {
+      startReceiptCapture(file);
+    }
+  };
+
+  const applyRequest = (nextRequest: AddRouteRequest): void => {
+    const draftIsProtected =
+      saveIsBusy ||
+      saveBlocksEditing ||
+      receiptCaptureIsBusy ||
+      receiptCommitState.phase !== 'idle' ||
+      Boolean(receiptPreparationState.draft);
+    clearValidation();
+    if (draftIsProtected) {
+      requestNotice = 'blocked';
+      void discardSharedReceipt();
+    } else {
+      // A failed previous receipt run must not hide the newly requested entry.
+      receiptCaptureController?.reset();
+      receiptPreparationController.reset();
+      receiptSetupError = null;
+      receiptInputErrorCode = null;
+      if (nextRequest.mode === 'receipt') void applyReceiptRequest(nextRequest);
+      else applyManualRequest(nextRequest);
+    }
+    onRequestConsumed();
   };
 
   const handleReceiptSourceAccountChange = (event: Event): void => {
@@ -461,24 +609,26 @@
     await receiptCommitController.retryLocalCommitRecovery($_);
   };
 
+  const withDefaultAccounts = (draft: AddTransferFormFields): AddTransferFormFields => ({
+    ...draft,
+    fromAccountId:
+      draft.fromAccountId ??
+      optionsState.fromAccountOptions.find(
+        (account) => account.accountTypeId === PRIMARY_INCOME_ACCOUNT_TYPE_ID,
+      )?.accountId ??
+      null,
+    toAccountId:
+      draft.toAccountId ??
+      optionsState.toAccountOptions.find(
+        (account) => account.accountTypeId === PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID,
+      )?.accountId ??
+      null,
+  });
+
   const applyDefaultAccounts = (): void => {
     if (optionsState.operation !== 'ready' || defaultAccountsApplied) return;
     defaultAccountsApplied = true;
-    fields = {
-      ...fields,
-      fromAccountId:
-        fields.fromAccountId ??
-        optionsState.fromAccountOptions.find(
-          (account) => account.accountTypeId === PRIMARY_INCOME_ACCOUNT_TYPE_ID,
-        )?.accountId ??
-        null,
-      toAccountId:
-        fields.toAccountId ??
-        optionsState.toAccountOptions.find(
-          (account) => account.accountTypeId === PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID,
-        )?.accountId ??
-        null,
-    };
+    fields = withDefaultAccounts(fields);
   };
 
   const unsubscribeController = controller.subscribe((nextState) => {
@@ -608,6 +758,35 @@
     isOpen = true;
   }
 
+  // Applied after the current update, so every derived value sees the changes.
+  const consumeEntry = async (): Promise<void> => {
+    await tick();
+    if (componentIsDestroyed || !canOpenPanel || optionsState.operation !== 'ready') return;
+    // The parent clears its props later, so a second update could apply the same entry again.
+    if (request !== null) {
+      if (request === lastConsumedEntry) return;
+      lastConsumedEntry = request;
+      applyRequest(request);
+    } else if (
+      capturedReceiptFile !== null &&
+      capturedReceiptFile !== lastConsumedEntry &&
+      !receiptFileSelectionIsDisabled
+    ) {
+      lastConsumedEntry = capturedReceiptFile;
+      startReceiptCapture(capturedReceiptFile);
+      onCapturedReceiptConsumed();
+    }
+  };
+
+  $: if (
+    (request !== null || (capturedReceiptFile !== null && !receiptFileSelectionIsDisabled)) &&
+    componentHasMounted &&
+    canOpenPanel &&
+    optionsState.operation === 'ready'
+  ) {
+    void consumeEntry();
+  }
+
   $: if (!canOpenPanel) {
     receiptCaptureController?.cancel();
     receiptPreparationController.reset();
@@ -647,6 +826,8 @@
   });
 </script>
 
+<svelte:window on:paste|capture={handlePaste} />
+
 <section class="add-route" data-testid="route-add">
   {#if !canOpenPanel}
     <div
@@ -674,7 +855,7 @@
       showCloseButton={false}
       canClose={!isSubmitting && !saveIsBusy && !receiptCommitIsBusy}
       closeLabel={$_('addTransfer.close')}
-      title={$_('addTransfer.title')}
+      title={$_(receiptLaunch === null ? 'addTransfer.title' : 'addTransfer.receipt.launch.title')}
       onClose={handleClose}
     >
       <form
@@ -700,7 +881,15 @@
           {retryReceiptLocalCommitRecovery}
         />
 
+        {#if requestNotice !== null}
+          <p class="add-transfer-form__notice" role="status" data-testid="add-request-notice">
+            {$_(`addTransfer.request.${requestNotice}`)}
+          </p>
+        {/if}
+
         <ReceiptCapturePanel
+          launch={receiptLaunch}
+          {pasteReceipt}
           {receiptCaptureIsDisabled}
           {receiptFileSelectionIsDisabled}
           {receiptWorkflowIsActive}
@@ -720,7 +909,30 @@
           onSelectLastUsedSourceAccount={handleSelectLastUsedReceiptSourceAccount}
         />
 
-        {#if !receiptWorkflowIsActive}
+        {#if receiptLaunch !== null && !receiptWorkflowIsActive}
+          <div class="add-transfer-form__actions">
+            <button
+              type="button"
+              class="app-button app-button--secondary add-transfer-form__action"
+              data-testid="add-transfer-close"
+              on:click={handleClose}
+            >
+              {$_('addTransfer.close')}
+            </button>
+            <button
+              type="button"
+              class="app-button app-button--secondary add-transfer-form__action"
+              data-testid="receipt-launch-manual"
+              on:click={() => {
+                receiptLaunch = null;
+                receiptInputErrorCode = null;
+                receiptSetupError = null;
+              }}
+            >
+              {$_('addTransfer.receipt.launch.manual')}
+            </button>
+          </div>
+        {:else if !receiptWorkflowIsActive}
           <ManualTransferForm
             bind:fields
             {optionsState}

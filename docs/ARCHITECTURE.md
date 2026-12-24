@@ -28,7 +28,9 @@ Durable constraints:
 ## Technology
 
 - Svelte, TypeScript, and Vite provide the application and build system.
-- `vite-plugin-pwa` provides the manifest and service worker.
+- `vite-plugin-pwa` provides the manifest and injects the precache list into the custom service
+  worker `src/sw.ts`.
+- `pdfjs-dist` rasterizes PDF receipts in the browser and is loaded only when a PDF is used.
 - `@azure/msal-browser` implements OAuth 2.0 Authorization Code flow with PKCE.
 - Microsoft Graph provides OneDrive file discovery, metadata, download, and upload operations.
 - `sql.js` opens and modifies SQLite bytes in the browser.
@@ -116,6 +118,34 @@ is persisted per Microsoft account so switching accounts cannot reuse another ac
 The path and filename are fallback recovery data; the stable Graph item ID remains the primary
 identity.
 
+## Add entry points and deep links
+
+`#/add` accepts one-shot parameters for the in-app quick-entry menu, manifest shortcuts, the share
+target and external links such as Apple Shortcuts. `app-shell/addRouteRequest.ts` is the only parser.
+
+| Parameter                                              | Effect                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `mode=manual`                                          | Opens the manual form and keeps an existing draft                    |
+| `mode=receipt`                                         | Opens the receipt view instead of the manual form                    |
+| `preselectLast=1`                                      | With `mode=receipt`: preselects the last-used receipt source account |
+| `template=<id>`, `templateIndex=<n>`                   | Applies a saved template by ID or by zero-based position             |
+| `name`, `buyplace`                                     | Prefill text, at most 200 characters                                 |
+| `amount`                                               | Positive euro amount such as `12`, `12.5` or `12,34`, no grouping    |
+| `fromAccountId`, `toAccountId`, `category1Id` to `3Id` | Positive database IDs                                                |
+| `shared=1`, `shareError=<code>`                        | Set only by the service worker after an Android share                |
+
+- Invalid values are dropped. IDs are resolved against the current options, so deleted accounts or
+  categories stay empty with a visible notice. Nothing is saved without the explicit Save action.
+- The request stays in the URL until Add consumes it, so it survives a sign-in redirect; it is then
+  replaced by `#/add`. It never overrides a transfer or receipt that is still in progress.
+- The `New` navigation item opens the quick-entry menu by long press, context menu or its small
+  button. `Scan receipt` clicks a capture input synchronously because iOS opens the camera only from
+  a user gesture. After a cold start that gesture has expired, so a focused camera button is shown.
+- Manifest shortcuts are static. Android can list the receipt scan, a new transfer and two numbered
+  template slots, but never user-defined template names. iOS ignores manifest shortcuts; an Apple
+  Shortcut can open the URLs above, but iOS opens them in the browser, not in the installed app.
+  The README describes the setup and its limits.
+
 ## Receipt AI configuration and privacy
 
 Receipt AI uses a user-owned OpenRouter API key stored only in the browser. The configuration record
@@ -170,8 +200,8 @@ controlling the same browser profile may be able to access it. Confirmed local r
 record, and explicit OpenRouter deletion removes the complete record for the active account.
 
 Receipt capture keeps one photo button in New Transfer. On iOS and desktop it directly opens the
-existing native image picker with `accept="image/*"` and no `capture` hint; iOS owns its camera/photo
-choices. Only Android (identified by the browser user agent's Android token) opens a dismissible
+existing native image picker with `accept="image/*,application/pdf"` and no `capture` hint; iOS owns its camera/photo
+choices, and the input also accepts PDFs. Only Android (identified by the browser user agent's Android token) opens a dismissible
 source menu backed by two native file inputs: Take photo requests the outward-facing camera with
 `accept="image/*" capture="environment"`; Select existing photo uses the image picker without a
 capture hint. This avoids relying on Android image pickers to offer a camera option. Both inputs use the
@@ -182,11 +212,28 @@ orientation, limited to a 20 MiB source, resized without upscaling to a maximum 
 and canvas-encoded once as JPEG at quality `0.85`; encoded output above 4 MiB is rejected. Canvas
 re-encoding transfers raster pixels instead of original EXIF, GPS, camera, or device metadata.
 
+PDFs are detected by type or `%PDF-` signature and take the same path: `receiptPdfDecoder.ts` renders
+up to 4 pages locally into one canvas, arranged in the columns that keep pages largest. Longer,
+encrypted or unreadable PDFs are rejected with a specific message instead of being truncated. The
+pdf.js runtime, its worker and its JBIG2/JPEG 2000 decoders are same-origin chunks, excluded from the
+service-worker precache; no PDF content leaves the browser before Stage 1.
+
+The clipboard button reads an image, or a PDF where the browser exposes one, through
+`navigator.clipboard.read()`. A paste event carrying a supported file is accepted while Add is open.
+
+Android can share an image or PDF into the app. The service worker handles the scoped `share-target`
+POST, buffers the first supported file and redirects to the receipt view. This handoff is the only
+exception to the no-persistence rule below: one IndexedDB record that is deleted when it is read, at
+the latest at the next app start, and on route exit, sign-out, account or binding change, reset and
+failed startup. Records older than 10 minutes are never used. It survives only a sign-in redirect.
+A share into the open app reloads it, so the browser asks before leaving while a write is unconfirmed.
+iOS has no Web Share Target support.
+
 Raw files, decoded surfaces, normalized bytes, and temporary object URLs remain ephemeral. The
 normalization owner releases decoder/canvas resources on every outcome, and the receipt-run owner
 zeroes its normalized byte buffer after the stage-1 consumer finishes or when navigation, database
 binding, account, reset, sign-out, cancellation, or supersession abandons the run. No receipt image is
-written to IndexedDB, SQLite, OneDrive, service-worker caches, logs, diagnostics, or application
+written to IndexedDB (except the share handoff above), SQLite, OneDrive, service-worker caches, logs, diagnostics, or application
 backups. Browser and operating-system internals may still use implementation-defined temporary file
 storage for native `File` and canvas APIs; the application neither requests nor retains such storage.
 
@@ -255,7 +302,8 @@ capabilities. No effort is guessed and no analysis-time metadata request is intr
    "ok" remains rejected, but typed fields can still seed the manual draft after local validation fails.
 5. While processing, animate the active step marker and show a localized waiting message without
    invented percentages. Respect reduced-motion preferences and stop the activity indicator when
-   waiting for review or after a failure. Show the valid source accounts without preselection, then one shared date and purchase location,
+   waiting for review or after a failure. Show the valid source accounts without preselection (only the
+   explicit `preselectLast=1` receipt shortcut preselects the last-used valid account), then one shared date and purchase location,
    followed by editable transfer names, up to three categories and amounts. Users can add/remove
    rows. Each row has a collapsed list of assigned article names, without quantities or prices.
    A numbered button for every other current row moves that source item to the selected group;
@@ -512,11 +560,13 @@ reuse, and application operation:
 - the browser-wide Transfers monthly summary visibility toggles
   (`conspectus.transfersSummaryPreferences`, defaulting to Expenses only);
 - per-account, per-binding last-used manual and receipt account IDs (`conspectus.lastUsedAccounts`),
-  recorded only after confirmed save commits to power quick-select buttons.
+  recorded only after confirmed save commits to power quick-select buttons and the receipt shortcut;
+- schema-versioned manual transfer templates per account and binding
+  (`conspectus.manualTransferTemplates`), managed in Settings.
 
 Confirmed local reset clears app-owned bindings, database snapshots, and app cache data after
 closing active Dexie connections. It also clears OpenRouter receipt settings, stored last-used
-account quick-select entries (`conspectus.lastUsedAccounts`), and their in-memory UI state. It
+account quick-select entries (`conspectus.lastUsedAccounts`), manual transfer templates, and their in-memory UI state. It
 intentionally preserves the Microsoft authentication session, restoration hint, and browser-wide
 presentation preferences (startup tab, Transfers monthly summary toggles, and transfer-list sort
 order) so the user can rebind without an unnecessary sign-in. Sign-out remains a separate explicit
