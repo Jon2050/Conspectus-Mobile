@@ -212,8 +212,8 @@ Playwright release-gate policy:
   fixed at its root cause instead of increasing retries.
 
 The `Quality` workflow runs on every push to non-`gh-pages` branches. Code-bearing non-main branches
-run full checks with Chromium, Pixel 5 and three isolated iPhone WebKit shards in parallel. Opening
-a PR does not repeat that run. Protected `main` merges reuse the strict, up-to-date branch gate and
+run lint and unit tests, then the build, then isolated Chromium, Pixel 5 and iPhone WebKit shards in
+parallel. Opening a PR does not repeat that run. Protected `main` merges reuse the strict, up-to-date branch gate and
 run the exact-SHA build verification plus the five `@smoke` tests in Chromium and WebKit. WebKit is
 also included in the default local `npm run test:e2e`; install the locked browsers with
 `npx playwright install chromium webkit`.

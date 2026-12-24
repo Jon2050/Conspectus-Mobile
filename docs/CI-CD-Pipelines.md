@@ -74,10 +74,11 @@ flowchart TD
   - produce the reusable `quality-preview-dist` artifact after `Build App (Preview)`
 - Stage graph for code-bearing non-main branches:
   - `Dependency Audit` and `Detect Relevant Changes` start immediately
-  - `Format, Lint, Typecheck, and Dead Code`, `Unit Tests`, and `Build App (Preview)` fan out after
-    change detection
+  - `Format, Lint, Typecheck, and Dead Code` and `Unit Tests` run in parallel after change detection
+  - `Build App (Preview)` starts only after both succeed, so a failure there starts neither the build
+    nor any browser job
   - bundle and channel verification run inside the build job before its artifact is uploaded
-  - isolated Chromium, Pixel 5 and three iPhone WebKit E2E shards fan out after the verified build
+  - two Chromium, two Pixel 5 and four iPhone WebKit E2E shards fan out after the verified build
   - `Quality Gate` joins every result
 - Protected `main` merge graph:
   - dependency audit and change detection
@@ -98,9 +99,9 @@ flowchart TD
     binaries and OS libraries, avoiding per-job APT updates and package installations. The workflow
     contract test requires the image version to match the locked `@playwright/test` version; update
     the image tag and verified digest together when upgrading Playwright. E2E jobs have a 20-minute
-    timeout and retain the complete browser matrix and existing test retries. WebKit uses three
-    test-level shards (`--fully-parallel --shard=N/3 --workers=1`), each with its own artifact copy
-    and server. This balances the large app-shell spec without concurrent writes to the same `dist`.
+    timeout and retain the complete browser matrix and existing test retries. Every
+    browser uses test-level shards (`--fully-parallel --shard=N/M --workers=1`), each with its own
+    artifact copy and server. This balances the large app-shell spec without concurrent writes to the same `dist`.
     Extra container startups can increase runner minutes while reducing elapsed time.
     Keep Chromium on one worker inside a shared build: its PWA update tests mutate the files.
   - successful tests do not record video or traces; failure screenshots and first-retry traces
@@ -138,6 +139,18 @@ took 7m44s and repeated 6m20s of WebKit tests, while Chromium smoke took 8s.
 Sharding targets the branch bottleneck; the focused main gate removes the full post-merge repeat.
 Runner queues, container startup and Pages publication still add latency. Measure new hosted runs
 after rollout before assigning a guaranteed end-to-end time.
+
+[Branch run 51364608731](https://github.com/Jon2050/Conspectus-Mobile/actions/runs/51364608731) on
+2026-12-23 took 5m13s with one Chromium, one Pixel 5 and three WebKit jobs. Its slowest test steps
+were Pixel 5 (211s), WebKit shard 3 (177s) and Chromium (174s). The current eight shards target these
+steps and offset the roughly 30 seconds that the build now waits for lint and unit tests.
+
+#### Package manager
+
+The project stays on npm. In the run above, `npm ci` with the restored npm cache took 6 to 11 seconds
+per job, while the browser tests took minutes. pnpm could save only a few seconds and would require
+migrating the lockfile, dependency audit, workflows and local setup. Reconsider it if installation
+becomes a relevant share of the pipeline time.
 
 #### Bundle size budgets
 
@@ -333,6 +346,35 @@ To reproduce a deployed-route check locally with Chrome/Chromium installed:
 ```sh
 npm run check:lighthouse -- https://jon2050.github.io/Conspectus-Mobile/previews/test/
 ```
+
+## Security policy
+
+[`scripts/security-policy.mjs`](../scripts/security-policy.mjs) is the source of truth for the
+Content Security Policy and the security response headers. `index.html` and `public/.htaccess` repeat
+its values, and `verify-build-channel.mjs` fails the build when they differ.
+
+| Protection                                         | Delivered in production by                                 |
+| -------------------------------------------------- | ---------------------------------------------------------- |
+| CSP and referrer policy                            | Meta tags in `index.html`                                  |
+| Framing (`frame-ancestors`)                        | `src/main.ts`, which does not start the app inside a frame |
+| `X-Content-Type-Options` and the CSP as a response | `.htaccess`, which the current host ignores                |
+| HTTPS (`Strict-Transport-Security`)                | The host                                                   |
+
+The local test server sends all headers, so the browser tests cover the app under the full policy.
+
+To change the CSP:
+
+1. Extend the accepted policies in `Jon2050/Jon2050_Webpage`
+   (`scripts/validate-conspectus-security-headers.mjs`) first. That workflow rejects an artifact with
+   an unknown policy before the upload, so production stays unchanged. Keep the previous policy
+   accepted for rollbacks.
+2. Change the policy here in all three files. Add the previous policy to `RETAINED_DOCUMENT_CSPS`,
+   which keeps the monitor green until the deployment and lets a rollback pass its live check.
+3. After the deployment, run `Post-Deploy Monitor` manually.
+
+To undo a policy change, use [`Production-Rollback.md`](Production-Rollback.md). If the hosting
+changes, check the live headers with `curl -I https://jon2050.de/conspectus/` and add them to
+`verify-production-deploy-smoke.mjs` once they arrive.
 
 ## GitHub-Managed Pages Workflow
 

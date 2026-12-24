@@ -221,7 +221,14 @@ jobs:
     name: Build App (Preview)
     needs:
       - detect-code-changes
-    if: needs.detect-code-changes.outputs.code_changed == 'true'
+      - lint-typecheck
+      - unit-tests
+    # Main skips lint and unit tests because the merged branch already passed them.
+    if: >-
+      !cancelled() &&
+      needs.detect-code-changes.outputs.code_changed == 'true' &&
+      (github.ref_name == github.event.repository.default_branch ||
+      (needs.lint-typecheck.result == 'success' && needs.unit-tests.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -281,7 +288,8 @@ jobs:
     needs:
       - detect-code-changes
       - build
-    if: needs.detect-code-changes.outputs.code_changed == 'true'
+    # Without a status function, the jobs skipped on main would also skip this one.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container:
@@ -293,7 +301,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.ref_name == github.event.repository.default_branch && '[{"project":"chromium","shard":"1/1","id":"chromium"},{"project":"iphone-13-safari","shard":"1/1","id":"webkit"}]' || '[{"project":"chromium","shard":"1/1","id":"chromium"},{"project":"pixel-5","shard":"1/1","id":"pixel"},{"project":"iphone-13-safari","shard":"1/3","id":"webkit-1"},{"project":"iphone-13-safari","shard":"2/3","id":"webkit-2"},{"project":"iphone-13-safari","shard":"3/3","id":"webkit-3"}]') }}
+        include: ${{ fromJSON(github.ref_name == github.event.repository.default_branch && '[{"project":"chromium","shard":"1/1","id":"chromium"},{"project":"iphone-13-safari","shard":"1/1","id":"webkit"}]' || '[{"project":"chromium","shard":"1/2","id":"chromium-1"},{"project":"chromium","shard":"2/2","id":"chromium-2"},{"project":"pixel-5","shard":"1/2","id":"pixel-1"},{"project":"pixel-5","shard":"2/2","id":"pixel-2"},{"project":"iphone-13-safari","shard":"1/4","id":"webkit-1"},{"project":"iphone-13-safari","shard":"2/4","id":"webkit-2"},{"project":"iphone-13-safari","shard":"3/4","id":"webkit-3"},{"project":"iphone-13-safari","shard":"4/4","id":"webkit-4"}]') }}
     permissions:
       actions: read
       contents: read
