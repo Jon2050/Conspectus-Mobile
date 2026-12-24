@@ -295,8 +295,9 @@ const verifyServiceWorkerRegistration = (distDir, expectedBasePath) => {
 
 const verifyServiceWorkerNavigationFallback = (distDir) => {
   const serviceWorkerText = readTextFile(path.join(distDir, 'sw.js'));
+  // Bundling shortens Workbox names, so only the call that binds the app shell stays recognizable.
   assert(
-    /createHandlerBoundToURL\(["']index\.html["']\)/u.test(serviceWorkerText),
+    /\w\(["']index\.html["']\)/u.test(serviceWorkerText),
     'Service worker navigation fallback must use the static index.html app shell.',
   );
   assert(
