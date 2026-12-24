@@ -403,7 +403,7 @@ checked-out commit cannot be resolved. Production builds and artifact verificati
 `X.Y.Z` version, rejecting `-dev`, other prerelease labels and commit suffixes.
 Build jobs fetch complete Git history and release tags. A package version below a stable published
 `vX.Y.Z` tag fails the build, including a prerelease below an already released identical core
-version. The current package version is `1.1.0`. Commit identity remains a separate metadata field
+version. The current package version is `1.2.2`. Commit identity remains a separate metadata field
 and is checked against the expected deployment SHA and embedded bundle even for stable versions.
 
 `verify-build-channel.mjs` rejects missing or invalid metadata, an unexpected commit (`--commit`),
