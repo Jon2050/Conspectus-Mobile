@@ -78,7 +78,7 @@ flowchart TD
   - `Build App (Preview)` starts only after both succeed, so a failure there starts neither the build
     nor any browser job
   - bundle and channel verification run inside the build job before its artifact is uploaded
-  - two Chromium, two Pixel 5 and four iPhone WebKit E2E shards fan out after the verified build
+  - two Chromium, two Pixel 5 and six iPhone WebKit E2E shards fan out after the verified build
   - `Quality Gate` joins every result
 - Protected `main` merge graph:
   - dependency audit and change detection
@@ -140,14 +140,15 @@ Sharding targets the branch bottleneck; the focused main gate removes the full p
 Runner queues, container startup and Pages publication still add latency. Measure new hosted runs
 after rollout before assigning a guaranteed end-to-end time.
 
-[Branch run 51364608731](https://github.com/Jon2050/Conspectus-Mobile/actions/runs/51364608731) on
-2026-12-23 took 5m13s with one Chromium, one Pixel 5 and three WebKit jobs. Its slowest test steps
-were Pixel 5 (211s), WebKit shard 3 (177s) and Chromium (174s). The current eight shards target these
-steps and offset the roughly 30 seconds that the build now waits for lint and unit tests.
+On 2026-12-24, [run 51490959678](https://github.com/Jon2050/Conspectus-Mobile/actions/runs/51490959678)
+with the parallel build and five browser jobs took 5m57s.
+[Run 51495014319](https://github.com/Jon2050/Conspectus-Mobile/actions/runs/51495014319) with the
+build gate and eight browser jobs took 6m02s: the gate starts the browser jobs 50 seconds later, and
+one of four WebKit shards needed 4m06s. The matrix therefore uses six WebKit shards.
 
 #### Package manager
 
-The project stays on npm. In the run above, `npm ci` with the restored npm cache took 6 to 11 seconds
+The project stays on npm. In these runs, `npm ci` with the restored npm cache took 8 to 14 seconds
 per job, while the browser tests took minutes. pnpm could save only a few seconds and would require
 migrating the lockfile, dependency audit, workflows and local setup. Reconsider it if installation
 becomes a relevant share of the pipeline time.
