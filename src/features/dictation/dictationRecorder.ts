@@ -107,13 +107,8 @@ export const startDictationRecording: StartDictationRecording = async () => {
       recorder.addEventListener('stop', () => resolve(), { once: true });
     });
     const stop = (): void => {
-      try {
-        // The system may already have ended the recording, for example during a phone call.
-        if (recorder.state !== 'inactive') recorder.stop();
-      } finally {
-        // The recorder keeps its data, so the microphone need not stay open until it is delivered.
-        release();
-      }
+      // The system may already have ended the recording, for example during a phone call.
+      if (recorder.state !== 'inactive') recorder.stop();
     };
     recorder.start();
 
@@ -121,12 +116,21 @@ export const startDictationRecording: StartDictationRecording = async () => {
       readLevel: () => meter.read(),
       async finish(): Promise<string> {
         let samples: Float32Array;
+        let timeout: ReturnType<typeof setTimeout> | undefined;
         try {
-          stop();
-          await Promise.race([
-            stopped,
-            new Promise((_, reject) => setTimeout(reject, STOP_TIMEOUT_MS)),
-          ]);
+          try {
+            stop();
+            await Promise.race([
+              stopped,
+              new Promise((_, reject) => {
+                timeout = setTimeout(reject, STOP_TIMEOUT_MS);
+              }),
+            ]);
+          } finally {
+            // Not earlier: closing the microphone first could cut off the last syllable.
+            clearTimeout(timeout);
+            release();
+          }
           samples = await decodeSpeech(new Blob(chunks, { type: recorder.mimeType }));
         } catch {
           throw new DictationRecorderError('recording_failed');
@@ -138,7 +142,9 @@ export const startDictationRecording: StartDictationRecording = async () => {
         try {
           stop();
         } catch {
-          // The microphone is released and the abandoned recording is of no interest.
+          // The abandoned recording is of no interest.
+        } finally {
+          release();
         }
       },
     };
