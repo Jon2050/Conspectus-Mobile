@@ -25,6 +25,9 @@ export interface DictationRecording {
   cancel(): void;
 }
 
+/** Some browsers never report the end of a recording that the system interrupted. */
+const STOP_TIMEOUT_MS = 5_000;
+
 export type StartDictationRecording = () => Promise<DictationRecording>;
 
 export const dictationRecordingIsSupported = (): boolean =>
@@ -103,20 +106,27 @@ export const startDictationRecording: StartDictationRecording = async () => {
     const stopped = new Promise<void>((resolve) => {
       recorder.addEventListener('stop', () => resolve(), { once: true });
     });
+    const stop = (): void => {
+      try {
+        // The system may already have ended the recording, for example during a phone call.
+        if (recorder.state !== 'inactive') recorder.stop();
+      } finally {
+        // The recorder keeps its data, so the microphone need not stay open until it is delivered.
+        release();
+      }
+    };
     recorder.start();
 
     return {
       readLevel: () => meter.read(),
       async finish(): Promise<string> {
-        try {
-          // The system may already have ended the recording, for example during a phone call.
-          if (recorder.state !== 'inactive') recorder.stop();
-          await stopped;
-        } finally {
-          release();
-        }
         let samples: Float32Array;
         try {
+          stop();
+          await Promise.race([
+            stopped,
+            new Promise((_, reject) => setTimeout(reject, STOP_TIMEOUT_MS)),
+          ]);
           samples = await decodeSpeech(new Blob(chunks, { type: recorder.mimeType }));
         } catch {
           throw new DictationRecorderError('recording_failed');
@@ -125,8 +135,11 @@ export const startDictationRecording: StartDictationRecording = async () => {
         return bytesToBase64(encodeWav(samples));
       },
       cancel(): void {
-        if (recorder.state !== 'inactive') recorder.stop();
-        release();
+        try {
+          stop();
+        } catch {
+          // The microphone is released and the abandoned recording is of no interest.
+        }
       },
     };
   } catch {

@@ -313,7 +313,7 @@
   $: receiptCaptureIsDisabled = !canCreateTransfer || receiptFileSelectionIsDisabled;
 
   $: missingDictatedFields =
-    dictatedText === null
+    dictatedText === null || optionsState.operation !== 'ready'
       ? []
       : getInvalidAddTransferFields(
           fields,
@@ -440,6 +440,8 @@
   const openDictation = (initialText = ''): void => {
     clearValidation();
     receiptLaunch = null;
+    receiptSetupError = null;
+    receiptInputErrorCode = null;
     dictation = { initialText };
   };
 
