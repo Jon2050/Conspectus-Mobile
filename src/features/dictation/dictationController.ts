@@ -129,7 +129,7 @@ export const createDictationController = ({
     }
   };
 
-  const fill = (): Promise<void> =>
+  const fillFromText = (): Promise<void> =>
     runStep(async (signal) => {
       const configuration = resolveConfiguration();
       const text = state.text.trim();
@@ -208,10 +208,13 @@ export const createDictationController = ({
         if (signal.aborted) return;
         if (text === '') throw new DictationRecorderError('no_speech');
         publish({ text: text.slice(0, MAX_DICTATION_TEXT_LENGTH) });
-        await fill();
+        await fillFromText();
       }),
 
-    fill,
+    async fill(): Promise<void> {
+      if (state.phase === 'idle') await fillFromText();
+    },
+
     cancel,
   };
 };

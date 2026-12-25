@@ -206,6 +206,14 @@ describe('createDictationController', () => {
     },
   );
 
+  it('ignores a second fill while the first one is running', async () => {
+    const { controller, onFilled, complete } = setup();
+    controller.setText('Brot');
+    await Promise.all([controller.fill(), controller.fill()]);
+    expect(complete).toHaveBeenCalledOnce();
+    expect(onFilled).toHaveBeenCalledOnce();
+  });
+
   it('releases the microphone and ignores late results after cancellation', async () => {
     const recording = setup();
     await recording.controller.startRecording();

@@ -319,7 +319,7 @@
     }
 
     .dictation__microphone--busy::after {
-      animation-duration: 2.4s;
+      animation: none;
     }
   }
 </style>

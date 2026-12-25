@@ -43,11 +43,13 @@ const parseObject = (raw: string): Record<string, unknown> | null => {
 const readText = (value: unknown): string =>
   typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH) : '';
 
-/** Accepts 7,68 · 7.68 · 1.250,00 € and plain JSON numbers; anything else is no amount. */
+/** Accepts 7,68 · 7.68 · 1.250 · 1.250,00 € · 1,250.00 and JSON numbers; anything else is no amount. */
 const readAmountCents = (value: unknown): number | null => {
   const text = (typeof value === 'number' ? value.toFixed(2) : readText(value))
     .replace(/€|eur(?:o)?|\s/giu, '')
-    .replace(/[.,](?=\d{3}(?:\D|$))/gu, '');
+    // Only unmistakable grouping is removed; 0.500 or 7,500 would otherwise grow a thousandfold.
+    .replace(/^[1-9]\d{0,2}(?:\.\d{3})+(?=,|$)/u, (euros) => euros.replaceAll('.', ''))
+    .replace(/^[1-9]\d{0,2}(?:,\d{3})+(?=\.)/u, (euros) => euros.replaceAll(',', ''));
   const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/u.exec(text);
   if (match === null) return null;
   const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
@@ -108,7 +110,10 @@ export const readDictationResult = (
       ? [findPrimary(options.fromAccountOptions, PRIMARY_INCOME_ACCOUNT_TYPE_ID), accountId]
       : answer.kind === 'transfer'
         ? [accountId, targetAccountId === accountId ? null : targetAccountId]
-        : [accountId, findPrimary(options.toAccountOptions, PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID)];
+        : answer.kind === 'expense'
+          ? [accountId, findPrimary(options.toAccountOptions, PRIMARY_SPENDINGS_ACCOUNT_TYPE_ID)]
+          : // Without a known direction the accounts stay visibly empty.
+            [null, null];
 
   const categoryNames = Array.isArray(answer.categoryNames) ? answer.categoryNames : [];
   const categoryIds = [

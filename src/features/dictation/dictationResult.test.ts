@@ -65,6 +65,10 @@ describe('readDictationResult', () => {
     });
   });
 
+  it.each([undefined, null, 'umbuchung'])('leaves both accounts empty for the kind %j', (kind) => {
+    expect(read({ kind })).toMatchObject({ fromAccountId: null, toAccountId: null });
+  });
+
   it.each([
     ['n 26', 10],
     ['Sparkasse', 11],
@@ -86,7 +90,11 @@ describe('readDictationResult', () => {
     ['1.250,00 €', '1250,00€'],
     ['7.68', '7,68€'],
     ['12,5 Euro', '12,50€'],
+    ['1.250', '1250,00€'],
+    ['1,250.50', '1250,50€'],
     [1250, '1250,00€'],
+    ['0.500', ''],
+    ['7,500', ''],
     ['-5,00', ''],
     ['etwa zehn', ''],
     [null, ''],
