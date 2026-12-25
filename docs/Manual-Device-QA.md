@@ -336,8 +336,8 @@ Evidence: prompt with active operation, post-update identity and offline/online 
    small menu button and apply a template.
 2. Choose Scan receipt with the database loaded. The camera must open directly on iOS and Android.
    Cancel it and use the remaining focused camera button. Verify the preselected last-used account.
-3. Android PWA: long-press the app icon. Start the receipt scan and both template slots from a cold
-   start and while the app is open. Expect one tap on the focused camera button after a cold start.
+3. Android PWA: long-press the app icon. Start the receipt scan, dictation and the template slot from
+   a cold start and while the app is open. Expect one tap on the focused camera button after a cold start.
 4. Android PWA: share a PNG, a JPG and a PDF from Gallery, Files, Mail and an e-receipt app, with the
    app closed and open. Repeat after the Microsoft session has expired.
 5. iOS and Android: copy a screenshot and use From clipboard. On iOS, both confirm and dismiss the
@@ -351,6 +351,24 @@ Expected results: every entry leads to the matching form without saving anything
 next step, and a shared file is offered once only.
 
 Evidence: device, OS and browser versions, source app per share and redacted screenshots.
+
+### QA-13 Dictated transfer
+
+1. Select a speech model in Settings. Open Dictate transfer from the `New` menu, from the microphone in
+   New Transfer and, on Android, from the app icon. Grant the microphone permission. Recording must
+   start without another tap.
+2. Dictate an expense with a pause of several seconds, a self-correction, an account and an abbreviated
+   category. Tap to stop, check the filled form and save it with one tap.
+3. Dictate without an account. The source stays empty and offers the last-used account.
+4. Close the sheet, switch the app and lock the screen while recording. The system's microphone
+   indicator must disappear each time.
+5. Deny the microphone permission, record silence, and lose the network after stopping. Each failure
+   names the next step; typing the sentence still fills the form.
+
+Expected results: the form matches the sentence, nothing is saved without Save, and recognized text
+survives a failed fill step.
+
+Evidence: device, OS and browser versions, speech and transfer model, and redacted screenshots.
 
 ## Release Pull Request Evidence
 
@@ -393,6 +411,7 @@ unlinked issue do not satisfy the gate.
 | QA-10 Receipt errors, uncertain upload and correction | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-11 Service-worker update with active work          | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-12 Quick entry, shortcuts and receipt sources      | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
+| QA-13 Dictated transfer                               | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 
 ### Reruns
 

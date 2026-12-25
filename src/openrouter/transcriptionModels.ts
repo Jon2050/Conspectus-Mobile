@@ -13,9 +13,9 @@ const MAX_PRICE_PER_HOUR = 0.3;
 const PRICE_EPSILON = 1e-6;
 
 // OpenRouter publishes no speech benchmark, so quality and speed come from our own run on 2026-12-24:
-// noisy German dictations with hesitations, self-corrections, amounts, shop and account names.
+// synthetic noisy German dictations with hesitations, self-corrections, amounts, shop and account names.
 // Listed models made no meaning-changing mistake; the order is the recommendation. See
-// docs/Receipt-Testing.md for the rejected models.
+// docs/reviews/2026-12-25-dictation-model-qualification.md for all results.
 const QUALIFIED_MODEL_SECONDS: ReadonlyMap<string, number> = new Map([
   ['microsoft/mai-transcribe-2.5', 0.6],
   ['mistralai/voxtral-mini-transcribe-3-1', 0.6],
@@ -35,6 +35,9 @@ const readPrice = (value: unknown): number | null => {
   const price = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof price === 'number' && Number.isFinite(price) && price >= 0 ? price : null;
 };
+
+/** "Microsoft AI: MAI-Transcribe 2.5" is cut off before price and speed on a phone. */
+const withoutProvider = (name: string): string => name.replace(/^[^:]+:\s*/u, '').trim();
 
 /**
  * The catalog mixes billing units without naming them: most providers bill per second, Azure bills
@@ -60,6 +63,6 @@ export const parseOpenRouterTranscriptionModels = (
     const pricePerHour = readPricePerHour(model.pricing);
     return pricePerHour === null || pricePerHour > MAX_PRICE_PER_HOUR + PRICE_EPSILON
       ? []
-      : [{ id, name: model.name.trim(), pricePerHour, typicalSeconds }];
+      : [{ id, name: withoutProvider(model.name), pricePerHour, typicalSeconds }];
   });
 };

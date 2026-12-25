@@ -68,7 +68,9 @@
 
   // A hidden page must not keep listening.
   const handleVisibilityChange = (): void => {
-    if (document.visibilityState === 'hidden' && isRecording) controller.cancel();
+    if (document.visibilityState === 'hidden' && (isRecording || dictation.phase === 'starting')) {
+      controller.cancel();
+    }
   };
 
   $effect(() => {
@@ -190,8 +192,8 @@
   .dictation__recorder {
     display: grid;
     justify-items: center;
-    gap: 0.9rem;
-    padding: 1.1rem 0 0.4rem;
+    gap: 1.35rem;
+    padding: 1.25rem 0 0.4rem;
   }
 
   .dictation__microphone {
@@ -207,7 +209,7 @@
     color: #ffffff;
     background: var(--accent);
     box-shadow:
-      0 0 0 calc(0.45rem + var(--level) * 0.9rem) color-mix(in srgb, var(--accent) 16%, transparent),
+      0 0 0 calc(0.4rem + var(--level) * 0.75rem) color-mix(in srgb, var(--accent) 16%, transparent),
       var(--shadow-sm);
     cursor: pointer;
     touch-action: manipulation;
@@ -217,10 +219,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  .dictation__microphone--recording :global(svg) {
+    fill: currentColor;
+  }
+
   .dictation__microphone--recording {
     background: var(--error);
     box-shadow:
-      0 0 0 calc(0.45rem + var(--level) * 0.9rem) color-mix(in srgb, var(--error) 18%, transparent),
+      0 0 0 calc(0.4rem + var(--level) * 0.75rem) color-mix(in srgb, var(--error) 18%, transparent),
       var(--shadow-sm);
   }
 

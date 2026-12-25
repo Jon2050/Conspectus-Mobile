@@ -129,6 +129,8 @@
         "microphone_unavailable": "Das Mikrofon ist nicht verfügbar. Prüfe, ob eine andere App es verwendet, oder tippe den Transfer ein.",
         "recording_failed": "Die Aufnahme konnte nicht verarbeitet werden. Versuche es noch einmal.",
         "no_speech": "Es war nichts zu verstehen. Versuche es noch einmal.",
+        "configuration_missing": "Die OpenRouter-Einstellungen für das Diktat fehlen. Prüfe sie in den Einstellungen.",
+        "accounts_unavailable": "Konten und Kategorien werden gerade geladen. Versuche es gleich noch einmal.",
         "not_understood": "Daraus ließ sich kein Transfer ableiten. Nenne zum Beispiel Betrag und Zweck.",
         "insufficient_credits": "Das verfügbare OpenRouter-Guthaben reicht nicht aus. Sprachmodelle verlangen mindestens 0,50 $, auch die kostenlosen. Prüfe Guthaben und Schlüssellimit oder tippe den Transfer ein.",
         "transcription_model_unavailable": "Das gewählte Sprachmodell ist nicht mehr verfügbar. Wähle in den Einstellungen ein anderes.",

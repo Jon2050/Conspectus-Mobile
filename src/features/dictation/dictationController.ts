@@ -31,6 +31,8 @@ export type DictationErrorCode =
   | OpenRouterRequestErrorCode
   | 'insufficient_credits'
   | 'transcription_model_unavailable'
+  | 'configuration_missing'
+  | 'accounts_unavailable'
   | 'not_understood';
 
 export interface DictationState {
@@ -63,8 +65,18 @@ interface CreateDictationControllerOptions {
   readonly getToday?: () => Date;
 }
 
+/** A precondition of the running step disappeared, for example settings deleted in another tab. */
+class DictationUnavailableError extends Error {
+  constructor(readonly code: 'configuration_missing' | 'accounts_unavailable') {
+    super(`Dictation is unavailable (${code}).`);
+    this.name = 'DictationUnavailableError';
+  }
+}
+
 const toErrorCode = (error: unknown, phase: DictationPhase): DictationErrorCode => {
-  if (error instanceof DictationRecorderError) return error.code;
+  if (error instanceof DictationRecorderError || error instanceof DictationUnavailableError) {
+    return error.code;
+  }
   if (!(error instanceof OpenRouterRequestError)) return 'invalid_response';
   if (error.status === 402) return 'insufficient_credits';
   return error.code === 'model_unavailable' && phase === 'transcribing'
@@ -100,6 +112,13 @@ export const createDictationController = ({
     publish({ phase: 'idle', errorCode: null });
   };
 
+  /** The lists are empty while the database reloads; matching against them would drop spoken names. */
+  const requireOptions = (): AddTransferOptionsState => {
+    const options = resolveOptions();
+    if (options.operation !== 'ready') throw new DictationUnavailableError('accounts_unavailable');
+    return options;
+  };
+
   /** Publishes failures of the current run; an abandoned run stays silent. */
   const runStep = async (step: (signal: AbortSignal) => Promise<void>): Promise<void> => {
     const { signal } = run;
@@ -114,10 +133,11 @@ export const createDictationController = ({
     runStep(async (signal) => {
       const configuration = resolveConfiguration();
       const text = state.text.trim();
-      if (configuration === null || text === '') return;
+      if (configuration === null) throw new DictationUnavailableError('configuration_missing');
+      if (text === '') return;
       publish({ phase: 'filling', errorCode: null });
 
-      const options = resolveOptions();
+      const options = requireOptions();
       const answer = await completionClient.complete(
         {
           apiKey: configuration.apiKey,
@@ -136,7 +156,7 @@ export const createDictationController = ({
       );
       if (signal.aborted) return;
       // Accounts may have been reloaded meanwhile, so the answer is matched against current options.
-      const fields = readDictationResult(answer, resolveOptions());
+      const fields = readDictationResult(answer, requireOptions());
       publish({ phase: 'idle', errorCode: fields === null ? 'not_understood' : null });
       if (fields !== null) onFilled(fields, text);
     });
@@ -171,8 +191,12 @@ export const createDictationController = ({
       runStep(async (signal) => {
         const active = recording;
         const configuration = resolveConfiguration();
-        if (active === null || !configuration?.transcriptionModelId) return;
+        if (active === null) return;
         recording = null;
+        if (!configuration?.transcriptionModelId) {
+          active.cancel();
+          throw new DictationUnavailableError('configuration_missing');
+        }
         publish({ phase: 'transcribing' });
 
         const wavBase64 = await active.finish();

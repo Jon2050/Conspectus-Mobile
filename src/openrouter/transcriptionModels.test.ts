@@ -5,7 +5,7 @@ import { parseOpenRouterTranscriptionModels } from './transcriptionModels';
 
 const model = (id: string, prompt: string, completion = '0') => ({
   id,
-  name: `Name ${id}`,
+  name: `Provider: Name ${id}`,
   pricing: { prompt, completion },
 });
 
@@ -25,6 +25,7 @@ describe('parseOpenRouterTranscriptionModels', () => {
       ['mistralai/voxtral-mini-transcribe-3-1', 0.21],
       ['fish-audio/transcribe-2-pro:free', 0],
     ]);
+    expect(models?.[0]?.name).toBe('Name microsoft/mai-transcribe-2.5');
   });
 
   it('drops qualified models that became too expensive, bill per token or lack a price', () => {

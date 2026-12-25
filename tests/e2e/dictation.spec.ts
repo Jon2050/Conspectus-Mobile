@@ -11,6 +11,7 @@ import {
   installReceiptAnalysisRoutes,
   installReadyReceiptConfiguration,
   READY_RECEIPT_DB,
+  RECEIPT_IMAGE,
   SPEECH_MODEL_ID,
 } from './support/receipt-test-harness';
 
@@ -273,6 +274,25 @@ test('fills from typed text without a speech model and repeats after a failure',
   expect(speechRequests).toHaveLength(0);
 });
 
+test('switches from a dictated transfer to a pasted receipt', async ({ page }) => {
+  await installReadyAddTransferTestDb(page, DATABASE);
+  await installReadyReceiptConfiguration(page);
+  await installProvider(page);
+  await page.goto(appPath('#/add?mode=dictate'));
+  await page.getByTestId('dictation-text').fill('Kaffee');
+  await page.getByTestId('dictation-fill').click();
+  await expect(page.getByTestId('dictated-text')).toBeVisible();
+
+  await page.evaluate((base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([bytes], 'bon.png', { type: 'image/png' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  }, RECEIPT_IMAGE.toString('base64'));
+  await expect(page.getByTestId('dictated-text')).toHaveCount(0);
+  await expect(page.getByTestId('receipt-photo-button')).toHaveCount(0);
+});
+
 test('releases the microphone when the sheet closes and allows correcting the text', async ({
   page,
 }) => {
@@ -307,9 +327,9 @@ test('chooses a qualified speech model in Settings', async ({ page }) => {
   const select = page.getByTestId('openrouter-transcription-model');
   await expect(select.locator('option')).toHaveText([
     'Kompatibles Modell wählen',
-    'Microsoft AI: MAI-Transcribe 2.5 ($0.10/h · ~0.6 s)',
-    'Mistral: Voxtral Mini Transcribe 3.1 ($0.21/h · ~0.6 s)',
-    'Fish Audio: Transcribe 2 Pro (free) (kostenlos · ~1.5 s)',
+    'MAI-Transcribe 2.5 ($0.10/h · ~0.6 s)',
+    'Voxtral Mini Transcribe 3.1 ($0.21/h · ~0.6 s)',
+    'Transcribe 2 Pro (free) (kostenlos · ~1.5 s)',
   ]);
   await select.selectOption(SPEECH_MODEL_ID);
   await page.reload();

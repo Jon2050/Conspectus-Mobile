@@ -35,8 +35,8 @@ Durable constraints:
 - Microsoft Graph provides OneDrive file discovery, metadata, download, and upload operations.
 - `sql.js` opens and modifies SQLite bytes in the browser.
 - Dexie persists database snapshots and sync metadata in IndexedDB.
-- OpenRouter supplies the user-funded live model catalog and, in later receipt-processing flows,
-  the two remote AI stages.
+- OpenRouter supplies the user-funded live model catalog, the two remote receipt stages, and speech
+  recognition plus form filling for dictated transfers.
 - Vitest and Playwright provide unit, integration, component, and browser coverage.
 
 The production artifact is static and is deployed below `/conspectus/` on `jon2050.de`.
@@ -45,15 +45,15 @@ The production artifact is static and is deployed below `/conspectus/` on `jon20
 
 Source code is divided into architecture-aligned roots under `src/`:
 
-| Module       | Ownership                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| `auth`       | MSAL lifecycle, account session state, token acquisition, and reauthentication              |
-| `graph`      | Typed Microsoft Graph and OneDrive requests plus provider-error normalization               |
-| `db`         | sql.js lifecycle, schema-compatible queries, transactions, and database-byte export         |
-| `cache`      | IndexedDB/Dexie persistence for database snapshots and sync metadata                        |
-| `openrouter` | Authenticated OpenRouter catalog requests, parsing, filtering, and safe error normalization |
-| `features`   | Screens, user workflows, and orchestration across lower-level modules                       |
-| `shared`     | Cross-cutting configuration, state, formatting, utilities, and reusable UI primitives       |
+| Module       | Ownership                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `auth`       | MSAL lifecycle, account session state, token acquisition, and reauthentication                                         |
+| `graph`      | Typed Microsoft Graph and OneDrive requests plus provider-error normalization                                          |
+| `db`         | sql.js lifecycle, schema-compatible queries, transactions, and database-byte export                                    |
+| `cache`      | IndexedDB/Dexie persistence for database snapshots and sync metadata                                                   |
+| `openrouter` | Authenticated OpenRouter catalog, completion and transcription requests, model filtering, and safe error normalization |
+| `features`   | Screens, user workflows, and orchestration across lower-level modules                                                  |
+| `shared`     | Cross-cutting configuration, state, formatting, utilities, and reusable UI primitives                                  |
 
 Each module exposes its public surface through `index.ts`. Cross-module imports use the aliases
 `@auth`, `@graph`, `@db`, `@cache`, `@openrouter`, `@features`, and `@shared`; relative imports are
@@ -127,6 +127,7 @@ target and external links such as Apple Shortcuts. `app-shell/addRouteRequest.ts
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | `mode=manual`                                          | Opens the manual form and keeps an existing draft                    |
 | `mode=receipt`                                         | Opens the receipt view instead of the manual form                    |
+| `mode=dictate`                                         | Opens the dictation view and starts recording                        |
 | `preselectLast=1`                                      | With `mode=receipt`: preselects the last-used receipt source account |
 | `template=<id>`, `templateIndex=<n>`                   | Applies a saved template by ID or by zero-based position             |
 | `name`, `buyplace`                                     | Prefill text, at most 200 characters                                 |
@@ -141,8 +142,8 @@ target and external links such as Apple Shortcuts. `app-shell/addRouteRequest.ts
 - The `New` navigation item opens the quick-entry menu by long press, context menu or its small
   button. `Scan receipt` clicks a capture input synchronously because iOS opens the camera only from
   a user gesture. After a cold start that gesture has expired, so a focused camera button is shown.
-- Manifest shortcuts are static. Android can list the receipt scan, a new transfer and two numbered
-  template slots, but never user-defined template names. iOS ignores manifest shortcuts; an Apple
+- Manifest shortcuts are static. Android can list the receipt scan, dictation, a new transfer and the
+  first template, but never user-defined template names. iOS ignores manifest shortcuts; an Apple
   Shortcut can open the URLs above, but iOS opens them in the browser, not in the installed app.
   The README describes the setup and its limits.
 
@@ -164,7 +165,8 @@ The Settings catalog contract is:
 
 1. Send the key only in the `Authorization` header of bodyless, no-store requests to OpenRouter's
    authenticated `/api/v1/models/user` and `/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence`
-   endpoints. They start in parallel and share a 5-second whole-load deadline, with caller
+   endpoints and the speech catalog described in [Dictated transfers](#dictated-transfers). They start
+   in parallel and share a 5-second whole-load deadline, with caller
    cancellation and no automatic retry. A failed `/api/v1/models/user` load fails Settings validation
    without invalidating saved selections. If only `/api/v1/benchmarks` fails, times out, or returns
    an invalid payload after `/api/v1/models/user` succeeds, Settings degrades to showing eligible
@@ -380,13 +382,44 @@ detector or persistent receipt fingerprint is claimed. The image limits bound so
 dimensions, not peak decoder memory or OCR legibility. Provider and physical-device qualification
 are tracked separately in [the AP4 evidence record](reviews/2026-10-20-ap4-receipt-qualification.md).
 
-M9-01 performs only catalog requests and sends no receipt, extracted result, database content,
-account/category data, balance, or transfer history. The receipt workflow privacy boundary disclosed
-before later use is that stage 1 sends the image to OpenRouter and a routed vision provider, while
+The receipt workflow privacy boundary disclosed before use is that stage 1 sends the image to OpenRouter and a routed vision provider, while
 stage 2 sends only the extracted receipt data to OpenRouter and a routed text provider. Provider
 logging, retention, and training policies vary. The app does not force ZDR or no-data-collection
 routing because that would remove eligible free endpoints; stricter OpenRouter account settings and
 guardrails still apply.
+
+## Dictated transfers
+
+`features/dictation` turns one spoken or typed German sentence into the fields of the normal manual
+form. It asks no follow-up questions and never saves: the user checks the form and taps Save.
+
+1. `dictationRecorder.ts` records with `MediaRecorder` from the moment the view opens until the user
+   taps again, at most 60 seconds, so pauses for thought never end a recording. The browser decodes the
+   recording and `wavEncoding.ts` writes 16 kHz mono WAV, the one format every speech provider accepts.
+   Practically silent audio is rejected locally because speech models invent sentences for it. The
+   microphone is released on completion, cancellation, close and when the page is hidden.
+2. The selected speech model transcribes the audio with the language fixed to German. Typed text skips
+   both steps and needs no speech model.
+3. The transfer model of the receipt settings, with its reasoning level, returns one JSON object.
+   `dictationPrompt.ts` owns the fixed prompt; it is not editable. The user's grouping rules are passed
+   along as category knowledge, but categories named in the sentence take precedence. The request
+   prefers the provider with the lowest latency, which may cost more than the catalog price shown in
+   Settings; one dictation still costs a small fraction of a cent.
+4. `dictationResult.ts` matches names tolerantly against the current accounts and categories. Unknown or
+   ambiguous names stay empty instead of being guessed; a missing account offers the last-used one.
+
+The recognized text survives a failed step 3, so only that step is repeated. Audio exists in memory
+only. Requests contain the audio or, in step 3, the sentence, the names of the user's own accounts and
+categories, the grouping rules and the current date; never balances, identifiers or existing transfers.
+
+Settings offers speech models from the account-filtered
+`/api/v1/models/user?output_modalities=transcription` catalog. OpenRouter publishes no quality or speed
+benchmark for speech, so `openrouter/transcriptionModels.ts` lists the models qualified by our own German
+measurements, best first. Of these, only currently available models up to $0.30 per hour of audio are
+shown with their live price and measured response time. Adding a new model therefore needs an app
+update; see [the qualification record](reviews/2026-12-25-dictation-model-qualification.md). When the
+speech catalog cannot be loaded, the saved selection stays valid. OpenRouter requires at least $0.50 of
+available credit for every audio request, even for free models; the app explains this rejection.
 
 ## Verified-online read flow
 
@@ -547,8 +580,8 @@ Local persistence contains only the data needed for account-specific binding, ve
 reuse, and application operation:
 
 - schema-versioned selected-file bindings;
-- schema-versioned per-account OpenRouter receipt settings containing the user-owned API key, two
-  model IDs, and an optional grouping-rules override;
+- schema-versioned per-account OpenRouter receipt settings containing the user-owned API key, the
+  receipt, transfer and speech model IDs, and an optional grouping-rules override;
 - cached database bytes and their matching eTag/sync metadata;
 - MSAL-managed authentication state;
 - the token-free authentication restoration hint described above;

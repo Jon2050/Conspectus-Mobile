@@ -21,6 +21,7 @@
     launch = null,
     pasteReceipt,
     openDictation,
+    dictationIsDisabled,
     receiptCaptureIsDisabled,
     receiptFileSelectionIsDisabled,
     receiptWorkflowIsActive,
@@ -43,6 +44,7 @@
     launch?: { readonly preselectLastAccount: boolean; readonly opensCamera: boolean } | null;
     pasteReceipt: () => Promise<void>;
     openDictation: () => void;
+    dictationIsDisabled: boolean;
     receiptCaptureIsDisabled: boolean;
     receiptFileSelectionIsDisabled: boolean;
     receiptWorkflowIsActive: boolean;
@@ -216,6 +218,7 @@
         data-testid="add-transfer-dictate"
         aria-label={$_('newEntryMenu.dictate')}
         title={$_('newEntryMenu.dictate')}
+        disabled={dictationIsDisabled}
         onclick={openDictation}
       >
         <ActionIcon name="microphone" />
