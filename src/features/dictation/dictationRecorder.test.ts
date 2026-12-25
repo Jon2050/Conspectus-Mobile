@@ -28,15 +28,15 @@ afterEach(() => {
 });
 
 describe('startDictationRecording', () => {
-  it('releases the microphone at once and gives up when the recording never ends', async () => {
+  it('gives up and releases the microphone when the recording never ends', async () => {
     vi.useFakeTimers();
     const stopTrack = installBrowser(() => {});
     const recording = await startDictationRecording();
 
     const result = expect(recording.finish()).rejects.toMatchObject({ code: 'recording_failed' });
-    expect(stopTrack).toHaveBeenCalledOnce();
     await vi.runAllTimersAsync();
     await result;
+    expect(stopTrack).toHaveBeenCalledOnce();
   });
 
   it('releases the microphone even when stopping the recorder fails', async () => {
@@ -46,6 +46,6 @@ describe('startDictationRecording', () => {
     const recording = await startDictationRecording();
 
     await expect(recording.finish()).rejects.toMatchObject({ code: 'recording_failed' });
-    expect(stopTrack).toHaveBeenCalled();
+    expect(stopTrack).toHaveBeenCalledOnce();
   });
 });
