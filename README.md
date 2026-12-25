@@ -39,6 +39,20 @@ manifest's start page and drops the receipt parameters.
 This Shortcut path has not been verified on a physical device yet; see QA-12 in
 [Manual Device QA](docs/Manual-Device-QA.md).
 
+## Updating an Installed App
+
+The in-app update replaces the app code only. The app icon, the icon's long-press shortcuts and the
+Android share-sheet entry belong to the installation:
+
+- **Android (Chrome)** checks for changes at most once a day when the app starts and installs them
+  after the app is closed, while the device is charging and on Wi-Fi. To speed this up, open
+  `chrome://webapks` in Chrome, tap Update for Conspectus, then start and close the app. No
+  reinstallation is needed.
+- **iOS** keeps the icon until the app is removed and added again. Each Home Screen app has its own
+  storage, so sign-in, database selection, Receipt AI settings and templates must be set up again. Add
+  and set up the new app before deleting the old one. iOS offers neither long-press shortcuts nor a
+  share-sheet entry for web apps.
+
 ## Non-Goals (MVP)
 
 - No backend server.
