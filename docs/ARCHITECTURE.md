@@ -415,9 +415,9 @@ categories, the grouping rules and the current date; never balances, identifiers
 Settings offers speech models from the account-filtered
 `/api/v1/models/user?output_modalities=transcription` catalog. OpenRouter publishes no quality or speed
 benchmark for speech, so `openrouter/transcriptionModels.ts` lists the models qualified by our own German
-measurements, best first. Of these, only currently available models up to $0.30 per hour of audio are
+measurements, best first. Of these, only currently available models below $0.20 per hour of audio are
 shown with their live price and measured response time. Adding a new model therefore needs an app
-update; see [the qualification record](reviews/2026-12-25-dictation-model-qualification.md). When the
+update; see [Dictation model testing](Dictation-Model-Testing.md). When the
 speech catalog cannot be loaded, the saved selection stays valid. OpenRouter requires at least $0.50 of
 available credit for every audio request, even for free models; the app explains this rejection.
 

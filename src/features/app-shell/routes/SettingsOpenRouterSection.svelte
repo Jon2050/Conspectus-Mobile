@@ -66,7 +66,13 @@
   };
 
   const formatTranscriptionModelLabel = (model: OpenRouterTranscriptionModelOption): string =>
-    `${model.name} (${model.pricePerHour === 0 ? $_('settings.openRouter.models.free') : `$${model.pricePerHour.toFixed(2)}/h`} · ~${model.typicalSeconds.toFixed(1)} s)`;
+    [
+      model.name,
+      model.pricePerHour === 0
+        ? $_('settings.openRouter.models.free')
+        : `$${model.pricePerHour.toFixed(2)}/h`,
+      `${model.typicalSeconds.toFixed(1)}\u00a0s`,
+    ].join(' · ');
 
   const handleTransferRulesInput = (event: Event): void => {
     controller.setTransferRules((event.currentTarget as HTMLTextAreaElement).value);
@@ -305,11 +311,10 @@
     </label>
     <select
       id="openrouter-transcription-model"
-      class="app-input"
+      class="app-input openrouter-settings__wrapping-select"
       data-testid="openrouter-transcription-model"
       value={state.selectedTranscriptionModelId ?? ''}
       disabled={!state.transcriptionModels?.length}
-      aria-describedby="openrouter-transcription-help"
       on:change={handleTranscriptionModelChange}
     >
       <option value="">{$_('settings.openRouter.models.placeholder')}</option>
@@ -322,9 +327,6 @@
         <option value={model.id}>{formatTranscriptionModelLabel(model)}</option>
       {/each}
     </select>
-    <p id="openrouter-transcription-help" class="openrouter-settings__help">
-      {$_('settings.openRouter.models.transcriptionHelp')}
-    </p>
     {#if state.catalogStatus === 'ready' && !state.transcriptionModels?.length}
       <p class="openrouter-settings__empty" role="status">
         {$_('settings.openRouter.models.noTranscriptionModels')}
@@ -408,6 +410,13 @@
 
   .openrouter-settings__header h3 {
     font-size: 1rem;
+  }
+
+  /* Price and response time follow the name and must stay readable on narrow phones. */
+  .openrouter-settings__wrapping-select {
+    /* Chromium does not grow a select with its wrapped text. */
+    min-height: 4.4rem;
+    white-space: normal;
   }
 
   .openrouter-settings__header p,

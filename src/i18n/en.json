@@ -406,7 +406,6 @@
         "noTransferModels": "No compatible text model is currently available.",
         "filterHelp": "The lists contain compatible models with the required image or text capabilities from your OpenRouter catalog.",
         "transcriptionLabel": "Speech model for dictation",
-        "transcriptionHelp": "Turns spoken sentences into text. The list shows fast models up to $0.30 per hour of audio that understood German reliably in our test, with the recommended one first. The model for deriving transfers then fills in the form.",
         "noTranscriptionModels": "No suitable speech model is currently available. A saved selection is kept while the catalog cannot be loaded.",
         "free": "free"
       },
