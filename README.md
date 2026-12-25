@@ -12,6 +12,7 @@ Provide fast mobile access to a personal Conspectus SQLite database stored in On
 - View transfers for a selected month (default: current month).
 - Swipe to previous/next month.
 - Add a new transfer, optionally from a saved template or an app-icon shortcut.
+- Dictate or type a transfer in one German sentence and save the filled form.
 - Scan receipts from the camera, images, PDFs, the clipboard or the Android share sheet.
 - Tap a transfer to edit all booking fields or delete it, with matching balance updates.
 - Online read access with eTag-verified cached snapshot reuse.
@@ -165,7 +166,8 @@ The codebase is organized into architecture-aligned module roots in `src/`:
 - `graph`: Microsoft Graph API client logic.
 - `db`: SQLite/sql.js data access and write logic.
 - `cache`: local cache persistence (IndexedDB/Dexie).
-- `openrouter`: authenticated OpenRouter catalog access and provider-error normalization.
+- `openrouter`: authenticated OpenRouter catalog, completion and transcription access and provider-error
+  normalization.
 - `features`: UI feature modules and user workflows.
 - `shared`: cross-module utilities and shared state.
 

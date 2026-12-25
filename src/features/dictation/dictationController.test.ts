@@ -31,6 +31,8 @@ const setup = (
     transcribe?: () => Promise<string>;
     complete?: () => Promise<string>;
     startRecording?: () => Promise<never>;
+    resolveOptions?: () => AddTransferOptionsState;
+    resolveConfiguration?: () => ReadyDictationConfiguration | null;
   } = {},
 ) => {
   const cancelRecording = vi.fn();
@@ -38,8 +40,8 @@ const setup = (
   const transcribe = vi.fn(overrides.transcribe ?? (async () => 'Brot für 3,50 mit N26'));
   const complete = vi.fn(overrides.complete ?? (async () => ANSWER));
   const controller = createDictationController({
-    resolveConfiguration: () => CONFIGURATION,
-    resolveOptions: () => OPTIONS,
+    resolveConfiguration: overrides.resolveConfiguration ?? (() => CONFIGURATION),
+    resolveOptions: overrides.resolveOptions ?? (() => OPTIONS),
     onFilled,
     startRecording:
       overrides.startRecording ??
@@ -163,6 +165,46 @@ describe('createDictationController', () => {
     expect(unclear.controller.getState().errorCode).toBe('not_understood');
     expect(unclear.onFilled).not.toHaveBeenCalled();
   });
+
+  it('does not drop spoken names when accounts reload while the model answers', async () => {
+    let options = OPTIONS;
+    const { controller, onFilled } = setup({
+      resolveOptions: () => options,
+      complete: async () => {
+        options = { ...OPTIONS, operation: 'loading', fromAccountOptions: [] };
+        return ANSWER;
+      },
+    });
+    controller.setText('Brot');
+    await controller.fill();
+    expect(onFilled).not.toHaveBeenCalled();
+    expect(controller.getState()).toMatchObject({
+      errorCode: 'accounts_unavailable',
+      text: 'Brot',
+    });
+  });
+
+  it.each(['recording', 'transcribing'])(
+    'ends the run when the settings are deleted while %s',
+    async (phase) => {
+      let configuration: ReadyDictationConfiguration | null = CONFIGURATION;
+      const { controller, cancelRecording } = setup({
+        resolveConfiguration: () => configuration,
+        transcribe: async () => {
+          configuration = null;
+          return 'Brot';
+        },
+      });
+      await controller.startRecording();
+      if (phase === 'recording') configuration = null;
+      await controller.finishRecording();
+      expect(controller.getState()).toMatchObject({
+        phase: 'idle',
+        errorCode: 'configuration_missing',
+      });
+      expect(cancelRecording).toHaveBeenCalledTimes(phase === 'recording' ? 1 : 0);
+    },
+  );
 
   it('releases the microphone and ignores late results after cancellation', async () => {
     const recording = setup();

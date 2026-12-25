@@ -313,6 +313,11 @@
       on:change={handleTranscriptionModelChange}
     >
       <option value="">{$_('settings.openRouter.models.placeholder')}</option>
+      {#if state.transcriptionModels === undefined && state.selectedTranscriptionModelId !== null}
+        <option value={state.selectedTranscriptionModelId}>
+          {state.selectedTranscriptionModelId}
+        </option>
+      {/if}
       {#each state.transcriptionModels ?? [] as model (model.id)}
         <option value={model.id}>{formatTranscriptionModelLabel(model)}</option>
       {/each}

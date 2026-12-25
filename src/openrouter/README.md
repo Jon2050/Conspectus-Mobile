@@ -6,7 +6,9 @@ Responsibility:
 - Normalize provider failures without exposing API keys or provider response bodies.
 - Settings fetches `/api/v1/models/user` and
   `/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence` in parallel with a
-  5-second whole-load deadline, accepts caller cancellation and never retries automatically.
+  5-second whole-load deadline, accepts caller cancellation and never retries automatically. The speech
+  catalog `/api/v1/models/user?output_modalities=transcription` loads alongside; its failure only leaves
+  `transcriptionModels` undefined.
   Settings offers an explicit catalog retry. Receipt analysis never invokes either GET.
   Completion deadlines remain separate.
 - Derive current free receipt-vision and text model options from the account-filtered catalog's
@@ -17,11 +19,16 @@ Responsibility:
   `<= $0.15` per 1M tokens (excluding router/alias IDs, variant suffixes, surcharges and
   non-text-only output). If the benchmarks request fails or is malformed, return free models only
   and set `benchmarksUnavailable: true`.
+- Derive speech model options in `transcriptionModels.ts` from an app-owned list of models qualified for
+  German, the live catalog and a limit of $0.30 per hour of audio, normalizing the mixed billing units.
+- Transcribe one WAV recording in `transcriptionClient.ts` with a 20-second timeout. Both POST clients
+  share the bounded transport and error normalization of `openRouterRequest.ts`.
 - Expose `getSelectableOpenRouterReasoningEfforts` to return the lowest three declared efforts
   (starting with `none` only when reasoning is optional).
 - Classify missing model/endpoint failures at the completion boundary, separately from auth,
   rate limits, network, timeouts, malformed responses and generic provider failures.
 - Send non-streaming text and ephemeral local-JPEG chat completions with provider fallback disabled.
+  Interactive callers can instead ask for the fastest provider with `prefersLowLatency`.
 - Completions use a 90-second timeout and accept explicit reasoning controls. Live catalog reasoning
   capabilities saved by Settings determine supported efforts and whether off is permitted; no model-name guessing.
   Receipt production requests explicitly enable the lowest positive supported effort. Without

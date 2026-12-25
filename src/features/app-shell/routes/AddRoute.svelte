@@ -405,6 +405,7 @@
     }
 
     clearValidation();
+    dictatedText = null;
     receiptCommitController.reset();
     receiptPreparationController.beginRun();
     if (receiptLaunch?.preselectLastAccount && lastUsedReceiptSourceAccount !== null) {
@@ -822,6 +823,8 @@
   }
 
   $: if (!canOpenPanel) {
+    // A panel that reappears later must not start the microphone by itself.
+    dictation = null;
     receiptCaptureController?.cancel();
     receiptPreparationController.reset();
   }
@@ -950,6 +953,7 @@
             launch={receiptLaunch}
             {pasteReceipt}
             openDictation={() => openDictation()}
+            dictationIsDisabled={controlsAreDisabled}
             {receiptCaptureIsDisabled}
             {receiptFileSelectionIsDisabled}
             {receiptWorkflowIsActive}

@@ -129,6 +129,8 @@
         "microphone_unavailable": "The microphone is unavailable. Check whether another app is using it, or type the transfer.",
         "recording_failed": "The recording could not be processed. Please try again.",
         "no_speech": "Nothing could be understood. Please try again.",
+        "configuration_missing": "The OpenRouter settings for dictation are missing. Check them in the settings.",
+        "accounts_unavailable": "Accounts and categories are being loaded. Try again in a moment.",
         "not_understood": "No transfer could be derived from this. Mention the amount and purpose, for example.",
         "insufficient_credits": "The available OpenRouter credit is too low. Speech models require at least $0.50, including the free ones. Check your credit and key limit, or type the transfer.",
         "transcription_model_unavailable": "The selected speech model is no longer available. Choose another one in the settings.",

@@ -38,6 +38,13 @@ Form presentation and required field validation:
   saving without a selected source account highlights and jumps to the source account selector without
   remote mutation. Any user input immediately clears the highlight.
 
+Dictation:
+
+- `dictation/` owns recording, the fixed prompt and tolerant answer matching for one spoken or typed
+  transfer. `app-shell/routes/DictationPanel.svelte` presents it in the Add sheet and
+  `DictatedTextCard.svelte` shows the recognized sentence above the prefilled manual form. It reuses the
+  receipt settings (key, transfer model, grouping rules) through `ReadyDictationConfiguration`.
+
 Receipt AI settings:
 
 - `receipt/prompts/` owns the separate hidden stage prompts and versioned user-editable grouping-rule
