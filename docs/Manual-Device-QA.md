@@ -88,6 +88,8 @@ Expected results:
 
 - The install name is Conspectus and the moneybag icon is centered without clipping or a placeholder.
   iOS keeps the icon of an existing installation, so remove and add the app again after an icon change.
+  Android Chrome applies manifest changes (icon, shortcuts, share target) in the background, see
+  [Updating an installed app](../README.md#updating-an-installed-app).
 - The installed app opens the candidate route in standalone mode without browser chrome, a blank
   screen, or an out-of-scope redirect.
 - The second launch completes and shows the same app version/build identity as the tested candidate.
