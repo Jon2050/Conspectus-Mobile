@@ -1,32 +1,32 @@
-// Filters the live speech-to-text catalog by measured German quality, speed and current price.
+// Filters the live speech-to-text catalog by our own test results and the current price.
 
 export interface OpenRouterTranscriptionModelOption {
   readonly id: string;
   readonly name: string;
   /** USD per hour of audio; zero for free models. */
   readonly pricePerHour: number;
-  /** Median response time of a short dictation in the qualification run. */
+  /** Median response time of a short dictation in our tests. */
   readonly typicalSeconds: number;
 }
 
-const MAX_PRICE_PER_HOUR = 0.3;
+/** Exclusive limit; the margin absorbs hourly prices that the catalog rounds per second. */
+const PRICE_LIMIT_PER_HOUR = 0.2;
 const PRICE_EPSILON = 1e-6;
 
-// OpenRouter publishes no speech benchmark, so quality and speed come from our own run on 2026-12-24:
-// synthetic noisy German dictations with hesitations, self-corrections, amounts, shop and account names.
-// Listed models made no meaning-changing mistake; the order is the recommendation. See
-// docs/reviews/2026-12-25-dictation-model-qualification.md for all results.
-const QUALIFIED_MODEL_SECONDS: ReadonlyMap<string, number> = new Map([
-  ['microsoft/mai-transcribe-2.5', 0.6],
-  ['mistralai/voxtral-mini-transcribe-3-1', 0.6],
-  ['mistralai/voxtral-small-transcribe-3-1', 0.7],
-  ['assemblyai/universal-3-6-pro', 0.6],
-  ['cohere/transcribe-2', 0.8],
-  ['moondream/parakeet-ultra', 0.8],
-  ['nvidia/parakeet-tdt-0.6b-v3', 0.8],
-  ['elevenlabs/scribe-v3', 1],
-  ['fish-audio/transcribe-2-pro:free', 1.5],
-]);
+// OpenRouter publishes no speech benchmark, so this lists only models that passed all of our own German
+// tests, in order of recommendation. docs/Dictation-Model-Testing.md records every tested model and how
+// to test another one. Models above the price limit stay listed and are offered once their price drops.
+const QUALIFIED_MODELS: readonly Omit<OpenRouterTranscriptionModelOption, 'pricePerHour'>[] = [
+  { id: 'microsoft/mai-transcribe-2.5', name: 'MAI-Transcribe 2.5', typicalSeconds: 0.6 },
+  { id: 'mistralai/voxtral-mini-transcribe-3-1', name: 'Voxtral Mini 3.1', typicalSeconds: 0.6 },
+  { id: 'mistralai/voxtral-small-transcribe-3-1', name: 'Voxtral Small 3.1', typicalSeconds: 0.7 },
+  { id: 'assemblyai/universal-3-6-pro', name: 'AssemblyAI Universal 3.6', typicalSeconds: 0.6 },
+  { id: 'cohere/transcribe-2', name: 'Cohere Transcribe 2', typicalSeconds: 0.8 },
+  { id: 'moondream/parakeet-ultra', name: 'Parakeet Ultra', typicalSeconds: 0.8 },
+  { id: 'nvidia/parakeet-tdt-0.6b-v3', name: 'Parakeet TDT v3', typicalSeconds: 0.8 },
+  { id: 'elevenlabs/scribe-v3', name: 'ElevenLabs Scribe v3', typicalSeconds: 1 },
+  { id: 'fish-audio/transcribe-2-pro:free', name: 'Fish Audio 2 Pro', typicalSeconds: 1.5 },
+];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -35,9 +35,6 @@ const readPrice = (value: unknown): number | null => {
   const price = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof price === 'number' && Number.isFinite(price) && price >= 0 ? price : null;
 };
-
-/** "Microsoft AI: MAI-Transcribe 2.5" is cut off before price and speed on a phone. */
-const withoutProvider = (name: string): string => name.replace(/^[^:]+:\s*/u, '').trim();
 
 /**
  * The catalog mixes billing units without naming them: most providers bill per second, Azure bills
@@ -55,14 +52,13 @@ export const parseOpenRouterTranscriptionModels = (
   payload: unknown,
 ): readonly OpenRouterTranscriptionModelOption[] | undefined => {
   if (!isRecord(payload) || !Array.isArray(payload.data)) return undefined;
-  const models: readonly unknown[] = payload.data;
+  const available: readonly unknown[] = payload.data;
 
-  return [...QUALIFIED_MODEL_SECONDS].flatMap(([id, typicalSeconds]) => {
-    const model = models.find((entry) => isRecord(entry) && entry.id === id);
-    if (!isRecord(model) || typeof model.name !== 'string') return [];
-    const pricePerHour = readPricePerHour(model.pricing);
-    return pricePerHour === null || pricePerHour > MAX_PRICE_PER_HOUR + PRICE_EPSILON
+  return QUALIFIED_MODELS.flatMap((qualified) => {
+    const model = available.find((entry) => isRecord(entry) && entry.id === qualified.id);
+    const pricePerHour = isRecord(model) ? readPricePerHour(model.pricing) : null;
+    return pricePerHour === null || pricePerHour >= PRICE_LIMIT_PER_HOUR - PRICE_EPSILON
       ? []
-      : [{ id, name: withoutProvider(model.name), pricePerHour, typicalSeconds }];
+      : [{ ...qualified, pricePerHour }];
   });
 };

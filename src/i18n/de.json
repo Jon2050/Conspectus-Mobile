@@ -406,7 +406,6 @@
         "noTransferModels": "Derzeit ist kein kompatibles Textmodell verfügbar.",
         "filterHelp": "Die Auswahllisten enthalten kompatible Modelle mit den benötigten Bild- bzw. Textfähigkeiten aus deinem OpenRouter-Katalog.",
         "transcriptionLabel": "Sprachmodell für das Diktat",
-        "transcriptionHelp": "Wandelt gesprochene Sätze in Text um. Gezeigt werden schnelle Modelle bis 0,30 $ pro Stunde Audio, die im Test Deutsch zuverlässig verstanden haben; das empfohlene steht oben. Das Formular füllt danach das Modell zum Ableiten der Transfers.",
         "noTranscriptionModels": "Derzeit ist kein passendes Sprachmodell verfügbar. Eine gespeicherte Auswahl bleibt erhalten, solange der Katalog nicht geladen werden kann.",
         "free": "kostenlos"
       },

@@ -112,9 +112,9 @@ export const installSpeechCatalogRoute = (page: Page): Promise<void> =>
             pricing: { prompt: '0.1', completion: '0' },
           },
           {
-            id: 'mistralai/voxtral-mini-transcribe-3-1',
-            name: 'Mistral: Voxtral Mini Transcribe 3.1',
-            pricing: { prompt: '0.0000583333', completion: '0' },
+            id: 'cohere/transcribe-2',
+            name: 'Cohere: Transcribe 2',
+            pricing: { prompt: '0.000025', completion: '0' },
           },
           {
             id: 'fish-audio/transcribe-2-pro:free',

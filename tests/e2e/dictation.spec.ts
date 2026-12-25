@@ -327,9 +327,9 @@ test('chooses a qualified speech model in Settings', async ({ page }) => {
   const select = page.getByTestId('openrouter-transcription-model');
   await expect(select.locator('option')).toHaveText([
     'Kompatibles Modell wählen',
-    'MAI-Transcribe 2.5 ($0.10/h · ~0.6 s)',
-    'Voxtral Mini Transcribe 3.1 ($0.21/h · ~0.6 s)',
-    'Transcribe 2 Pro (free) (kostenlos · ~1.5 s)',
+    'MAI-Transcribe 2.5 · $0.10/h · 0.6 s',
+    'Cohere Transcribe 2 · $0.09/h · 0.8 s',
+    'Fish Audio 2 Pro · kostenlos · 1.5 s',
   ]);
   await select.selectOption(SPEECH_MODEL_ID);
   await page.reload();

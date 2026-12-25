@@ -20,7 +20,7 @@ Responsibility:
   non-text-only output). If the benchmarks request fails or is malformed, return free models only
   and set `benchmarksUnavailable: true`.
 - Derive speech model options in `transcriptionModels.ts` from an app-owned list of models qualified for
-  German, the live catalog and a limit of $0.30 per hour of audio, normalizing the mixed billing units.
+  German, the live catalog and a price below $0.20 per hour of audio, normalizing the mixed billing units.
 - Transcribe one WAV recording in `transcriptionClient.ts` with a 20-second timeout. Both POST clients
   share the bounded transport and error normalization of `openRouterRequest.ts`.
 - Expose `getSelectableOpenRouterReasoningEfforts` to return the lowest three declared efforts
