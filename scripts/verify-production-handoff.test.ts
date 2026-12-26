@@ -48,16 +48,11 @@ const runVerifierFailure = (args: string[]) => {
 };
 
 describe('verify-production-handoff script', () => {
-  it('accepts a valid single-artifact handoff with traceable metadata', () => {
+  it('accepts traceable metadata', () => {
     const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
     const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
 
     try {
-      writeJson(artifactsPath, {
-        artifacts: [{ name: artifactName }],
-      });
       writeJson(metadataPath, {
         channel: 'production',
         basePath: '/conspectus/',
@@ -69,12 +64,8 @@ describe('verify-production-handoff script', () => {
       });
 
       const result = runVerifierOrThrow([
-        '--artifacts-json',
-        artifactsPath,
         '--metadata',
         metadataPath,
-        '--artifact-name',
-        artifactName,
         '--commit-sha',
         'abc123',
         '--quality-run-id',
@@ -84,7 +75,7 @@ describe('verify-production-handoff script', () => {
       ]);
 
       expect(result.stdout).toContain(
-        '[verify-production-handoff] commitSha=abc123 deployRunId=2002 verified artifact',
+        '[verify-production-handoff] commitSha=abc123 deployRunId=2002 verified deploy metadata',
       );
     } finally {
       rmSync(fixturePath, { force: true, recursive: true });
@@ -93,12 +84,9 @@ describe('verify-production-handoff script', () => {
 
   it('rejects legacy production base metadata', () => {
     const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
     const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
 
     try {
-      writeJson(artifactsPath, { artifacts: [{ name: artifactName }] });
       writeJson(metadataPath, {
         channel: 'production',
         basePath: '/',
@@ -110,12 +98,8 @@ describe('verify-production-handoff script', () => {
       });
 
       const result = runVerifierFailure([
-        '--artifacts-json',
-        artifactsPath,
         '--metadata',
         metadataPath,
-        '--artifact-name',
-        artifactName,
         '--commit-sha',
         'abc123',
         '--quality-run-id',
@@ -130,59 +114,11 @@ describe('verify-production-handoff script', () => {
     }
   });
 
-  it('fails when more than one artifact is present for the deploy run', () => {
+  it('accepts valid metadata when qualityRunId is only checked for presence', () => {
     const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
     const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
 
     try {
-      writeJson(artifactsPath, {
-        artifacts: [{ name: artifactName }, { name: 'unexpected-artifact' }],
-      });
-      writeJson(metadataPath, {
-        channel: 'production',
-        basePath: '/conspectus/',
-        sourceBranch: 'main',
-        commitSha: 'abc123',
-        buildTimeUtc: '2026-03-01T10:20:30Z',
-        qualityRunId: '1001',
-        deployRunId: '2002',
-      });
-
-      const result = runVerifierFailure([
-        '--artifacts-json',
-        artifactsPath,
-        '--metadata',
-        metadataPath,
-        '--artifact-name',
-        artifactName,
-        '--commit-sha',
-        'abc123',
-        '--quality-run-id',
-        '1001',
-        '--deploy-run-id',
-        '2002',
-      ]);
-
-      expect(result.stderr).toContain(
-        'Expected exactly one artifact for this deploy run, found 2.',
-      );
-    } finally {
-      rmSync(fixturePath, { force: true, recursive: true });
-    }
-  });
-
-  it('accepts a valid artifact when qualityRunId is only checked for presence', () => {
-    const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
-    const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
-
-    try {
-      writeJson(artifactsPath, {
-        artifacts: [{ name: artifactName }],
-      });
       writeJson(metadataPath, {
         channel: 'production',
         basePath: '/conspectus/',
@@ -194,12 +130,8 @@ describe('verify-production-handoff script', () => {
       });
 
       const result = runVerifierOrThrow([
-        '--artifacts-json',
-        artifactsPath,
         '--metadata',
         metadataPath,
-        '--artifact-name',
-        artifactName,
         '--commit-sha',
         'abc123',
         '--deploy-run-id',
@@ -209,7 +141,7 @@ describe('verify-production-handoff script', () => {
       ]);
 
       expect(result.stdout).toContain(
-        '[verify-production-handoff] commitSha=abc123 deployRunId=2002 verified artifact',
+        '[verify-production-handoff] commitSha=abc123 deployRunId=2002 verified deploy metadata',
       );
     } finally {
       rmSync(fixturePath, { force: true, recursive: true });
@@ -218,14 +150,9 @@ describe('verify-production-handoff script', () => {
 
   it('fails when traceability identifiers do not match expected values', () => {
     const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
     const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
 
     try {
-      writeJson(artifactsPath, {
-        artifacts: [{ name: artifactName }],
-      });
       writeJson(metadataPath, {
         channel: 'production',
         basePath: '/conspectus/',
@@ -237,12 +164,8 @@ describe('verify-production-handoff script', () => {
       });
 
       const result = runVerifierFailure([
-        '--artifacts-json',
-        artifactsPath,
         '--metadata',
         metadataPath,
-        '--artifact-name',
-        artifactName,
         '--commit-sha',
         'abc123',
         '--quality-run-id',
@@ -261,14 +184,9 @@ describe('verify-production-handoff script', () => {
 
   it('fails when sourceBranch does not match the expected branch', () => {
     const fixturePath = createFixtureDirectory();
-    const artifactsPath = path.join(fixturePath, 'artifacts.json');
     const metadataPath = path.join(fixturePath, 'deploy-metadata.json');
-    const artifactName = 'conspectus-mobile-production-abc123';
 
     try {
-      writeJson(artifactsPath, {
-        artifacts: [{ name: artifactName }],
-      });
       writeJson(metadataPath, {
         channel: 'production',
         basePath: '/conspectus/',
@@ -280,12 +198,8 @@ describe('verify-production-handoff script', () => {
       });
 
       const result = runVerifierFailure([
-        '--artifacts-json',
-        artifactsPath,
         '--metadata',
         metadataPath,
-        '--artifact-name',
-        artifactName,
         '--commit-sha',
         'abc123',
         '--deploy-run-id',

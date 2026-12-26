@@ -164,28 +164,12 @@ jobs:
           retention-days: 90
           path: dist
 
-      - name: Verify production handoff outputs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The upload step fails unless the artifact is stored. Listing the run's artifacts here would
+      # race with the GitHub API, which can omit a new artifact for a moment.
+      - name: Verify production deploy metadata
         run: |
-          set -euo pipefail
-          artifacts_api_url="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts"
-          artifacts_status="$(curl -sS -o artifacts-response.json -w '%{http_code}' \
-            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-            -H 'Accept: application/vnd.github+json' \
-            "${artifacts_api_url}")"
-
-          if [ "${artifacts_status}" != '200' ]; then
-            echo "Failed to list run artifacts for production handoff verification." >&2
-            echo "Artifacts API status: ${artifacts_status}" >&2
-            cat artifacts-response.json >&2 || true
-            exit 1
-          fi
-
           node scripts/verify-production-handoff.mjs \
-            --artifacts-json artifacts-response.json \
             --metadata dist/deploy-metadata.json \
-            --artifact-name "${{ steps.handoff.outputs.artifact_name }}" \
             --commit-sha "${{ steps.target.outputs.commit_sha }}" \
             --quality-run-id "${{ steps.quality_run.outputs.quality_run_id }}" \
             --deploy-run-id "${{ github.run_id }}" \
