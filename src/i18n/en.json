@@ -326,7 +326,8 @@
       "database": "Database",
       "receiptScanning": "Receipt scanning",
       "display": "Display & startup",
-      "templates": "Transfer templates"
+      "templates": "Transfer templates",
+      "backup": "Backup"
     },
     "display": {
       "startupTabLabel": "Startup tab",
@@ -366,7 +367,7 @@
       "description": "Use your own OpenRouter key and choose the models for receipt reading, transfer creation and dictation.",
       "privacy": {
         "heading": "Privacy and changing availability",
-        "localKey": "Your API key is stored only in this browser for the active Microsoft account. A browser-stored key is accessible to anyone or any malicious script with access to this browser profile; it is not protected like a server-held secret.",
+        "localKey": "Your API key is stored in this browser and in the settings backup in your OneDrive. Anyone with access to that file can read it. A browser-stored key is accessible to anyone or any malicious script with access to this browser profile; it is not protected like a server-held secret.",
         "stageOne": "Stage 1 sends the receipt image to OpenRouter and a routed vision provider.",
         "stageTwo": "Stage 2 sends only the extracted receipt data to OpenRouter and a routed text provider; it does not send the image again.",
         "providerPolicies": "OpenRouter and routed-provider logging, retention, and training policies vary. Free models can disappear or become paid at any time.",
@@ -460,10 +461,40 @@
     "reset": {
       "button": "Reset local app data",
       "title": "Reset local app data?",
-      "description": "This clears the local DB file binding, cached app data, transfer templates, and OpenRouter receipt AI settings on this device. Your Microsoft sign-in is preserved.",
+      "description": "This clears the local DB file binding, cached app data, transfer templates, and OpenRouter receipt AI settings on this device. Your Microsoft sign-in and the backup in OneDrive are preserved.",
       "status": "Resetting local app data...",
       "cancel": "Cancel",
       "confirm": "Confirm reset"
+    },
+    "backup": {
+      "description": "Your settings, transfer templates and database selection are backed up automatically to your OneDrive: {path}",
+      "keyNotice": "The file also contains your OpenRouter key in readable form.",
+      "lastBackup": "Last backup",
+      "none": "No backup yet",
+      "backUpNow": "Back up now",
+      "restore": "Restore",
+      "restored": "Settings restored.",
+      "confirmTitle": "Restore settings?",
+      "confirmDescription": "The backed-up values replace the settings on this device. Anything you deleted on another device is removed here too. Transfers and accounts stay unchanged.",
+      "offerTitle": "Restore settings?",
+      "offerDescription": "Your OneDrive contains a backup with your database selection, templates and other settings. You can also restore it later in Settings.",
+      "decline": "Not now",
+      "status": {
+        "backing_up": "Backing up settings...",
+        "restoring": "Restoring..."
+      },
+      "failure": {
+        "offline": "This needs an internet connection. A pending backup will run automatically later.",
+        "auth": "Your session has expired. Sign in again.",
+        "connection": "OneDrive cannot be reached right now. A pending backup will run automatically later.",
+        "storage_full": "Your OneDrive storage is full. Free up space there; the backup will then run automatically.",
+        "busy": "A transfer is being saved. Try again in a moment.",
+        "no_backup": "No backup was found in your OneDrive.",
+        "file_unreadable": "The backup file in OneDrive cannot be read and was not changed. Rename or delete it so that a new backup can be created.",
+        "section_unreadable": "Part of the backup cannot be read. It was skipped and left unchanged in the file.",
+        "restore_incomplete": "Not all settings could be stored on this device. Free up storage and try again.",
+        "unexpected": "The operation could not be completed. A pending backup will run automatically later."
+      }
     },
     "generalActions": {
       "signOut": "Sign out",

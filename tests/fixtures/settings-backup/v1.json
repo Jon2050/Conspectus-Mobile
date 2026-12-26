@@ -1,0 +1,61 @@
+{
+  "format": "conspectus-mobile-settings",
+  "schemaVersion": 1,
+  "backupId": "fixture-backup",
+  "sections": {
+    "startup": { "tab": "transfers" },
+    "transferList": { "sortOrder": "newest-first" },
+    "monthlySummary": { "showIncome": true, "showExpenses": false, "showBalance": true },
+    "transferTemplates": {
+      "byDatabase": {
+        "[\"drive-1\",\"db-1\"]": [
+          {
+            "id": "template-rent",
+            "name": "Miete",
+            "buyplace": "Hausverwaltung Müller",
+            "amountCents": 85000,
+            "fromAccountId": 3,
+            "toAccountId": 2,
+            "categoryIds": [4, 7]
+          },
+          {
+            "id": "template-coffee",
+            "name": "Kaffee",
+            "buyplace": "",
+            "amountCents": null,
+            "fromAccountId": null,
+            "toAccountId": null,
+            "categoryIds": []
+          }
+        ]
+      }
+    },
+    "lastUsedAccounts": {
+      "byDatabase": {
+        "[\"drive-1\",\"db-1\"]": { "manualFromAccountId": 3, "receiptSourceAccountId": 5 }
+      }
+    },
+    "openRouter": {
+      "apiKey": "sk-or-v1-fixture",
+      "receiptModel": {
+        "id": "vendor/vision",
+        "reasoning": {
+          "modelId": "vendor/vision",
+          "capabilities": { "mandatory": false, "supportedEfforts": ["low", "high"] },
+          "selectedEffort": "high"
+        }
+      },
+      "transferModel": { "id": "vendor/text:free" },
+      "transcriptionModelId": "vendor/speech",
+      "transferRulesOverride": "- Obst und Gemüse [Essen]"
+    },
+    "database": {
+      "binding": {
+        "driveId": "drive-1",
+        "itemId": "db-1",
+        "name": "conspectus.db",
+        "parentPath": "/Finanzen"
+      }
+    }
+  }
+}

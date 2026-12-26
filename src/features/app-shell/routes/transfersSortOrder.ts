@@ -1,9 +1,17 @@
 // Keeps the transfer-list presentation preference in this browser, independent of database writes.
+import { notifySettingsChanged } from '@shared';
 import type { TransfersRouteTransfer } from './transfersRouteController';
 
-export type TransfersSortOrder = 'oldest-first' | 'newest-first';
+const TRANSFERS_SORT_ORDERS = ['oldest-first', 'newest-first'] as const;
+
+export type TransfersSortOrder = (typeof TRANSFERS_SORT_ORDERS)[number];
+
+export const DEFAULT_TRANSFERS_SORT_ORDER: TransfersSortOrder = 'oldest-first';
 
 const STORAGE_KEY = 'conspectus.transfersSortOrder';
+
+export const isTransfersSortOrder = (value: unknown): value is TransfersSortOrder =>
+  TRANSFERS_SORT_ORDERS.some((order) => order === value);
 
 export const readTransfersSortOrder = (): TransfersSortOrder => {
   try {
@@ -16,12 +24,13 @@ export const readTransfersSortOrder = (): TransfersSortOrder => {
   } catch {
     // Storage can be unavailable; preserve the existing oldest-first default.
   }
-  return 'oldest-first';
+  return DEFAULT_TRANSFERS_SORT_ORDER;
 };
 
 export const saveTransfersSortOrder = (order: TransfersSortOrder): void => {
   try {
     window.localStorage.setItem(STORAGE_KEY, order);
+    notifySettingsChanged();
   } catch {
     // Sorting remains usable for this view even when browser persistence is blocked.
   }

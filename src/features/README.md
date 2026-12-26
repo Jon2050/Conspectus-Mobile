@@ -28,6 +28,13 @@ Quick entry:
 - `app-shell/manualTransferTemplateStore.ts` persists templates per account and binding.
   `transfers/addTransferPrefill.ts` resolves them against the current database options.
 
+Settings backup:
+
+- `app-shell/settingsBackup/` keeps the user's settings in one OneDrive file. The registry
+  `settingsBackupSections.ts` lists every included setting, `settingsBackupMerge.ts` combines changes of
+  several devices, and `settingsBackupController.ts` owns background runs, restore and status. The file
+  format contract is in `docs/ARCHITECTURE.md`.
+
 Form presentation and required field validation:
 
 - All forms with required or validated fields (manual entry, transfer editing, receipt review) must

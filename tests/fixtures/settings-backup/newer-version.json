@@ -1,0 +1,44 @@
+{
+  "format": "conspectus-mobile-settings",
+  "schemaVersion": 7,
+  "backupId": "fixture-newer-backup",
+  "writtenBy": { "features": ["budgets", 1.5, null] },
+  "sections": {
+    "budgets": { "monthly": [{ "id": "b1", "limitCents": 40000 }] },
+    "startup": { "tab": "budgets", "animation": "slide" },
+    "transferList": { "sortOrder": "newest-first", "grouping": { "by": "week" } },
+    "transferTemplates": {
+      "order": "manual",
+      "byDatabase": {
+        "[\"drive-1\",\"db-1\"]": [
+          { "id": "template-split", "kind": "split", "parts": [1, 2] },
+          {
+            "id": "template-rent",
+            "name": "Miete",
+            "buyplace": "",
+            "amountCents": 85000,
+            "fromAccountId": 3,
+            "toAccountId": 2,
+            "categoryIds": [],
+            "color": "teal"
+          },
+          "separator"
+        ]
+      }
+    },
+    "openRouter": {
+      "apiKey": "sk-or-v1-newer",
+      "receiptModel": { "id": "vendor/vision", "temperature": 0.2 },
+      "budgetModel": { "id": "vendor/budget" }
+    },
+    "database": {
+      "binding": {
+        "driveId": "drive-1",
+        "itemId": "db-1",
+        "name": "conspectus.db",
+        "parentPath": "/Finanzen",
+        "webUrl": "https://example.com/db"
+      }
+    }
+  }
+}

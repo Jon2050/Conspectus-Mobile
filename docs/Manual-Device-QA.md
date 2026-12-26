@@ -372,6 +372,25 @@ survives a failed fill step.
 
 Evidence: device, OS and browser versions, speech and transfer model, and redacted screenshots.
 
+### QA-14 Settings backup and reinstallation
+
+Scenarios that expect an unbound app must decline the restore offer or start without the backup file.
+
+1. Start with a OneDrive that has no `/Apps` folder. Select the database, save a template and an OpenRouter
+   key, and change the startup tab. Settings shows a recent backup and OneDrive contains
+   `/Apps/Conspectus Mobile/settings.json`.
+2. Remove the installed app, install it again and sign in. Accept the restore offer. The database opens
+   without selecting a file, and template, startup tab and OpenRouter settings are back.
+3. Sign in with the same account on the other platform and restore there. Add one template on each device.
+   After both backups the file contains both templates.
+4. Change a different setting on both devices at the same moment, for example by tapping Back up now on
+   both. Neither change is lost, and neither device shows an error. In a browser, the network log shows
+   412 for the slower upload, followed by a new read and a successful upload.
+5. Delete the OpenRouter key on one device. The next backup removes it from the file. Restore on the other
+   device: the key is gone there too and does not return to the file.
+
+Evidence: device, OS and browser versions, and screenshots without the key.
+
 ## Release Pull Request Evidence
 
 Copy the following block into the release pull request body or a dedicated release pull request
@@ -414,6 +433,7 @@ unlinked issue do not satisfy the gate.
 | QA-11 Service-worker update with active work          | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-12 Quick entry, shortcuts and receipt sources      | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 | QA-13 Dictated transfer                               | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
+| QA-14 Settings backup and reinstallation              | NOT RUN    | NOT RUN | NOT RUN        | NOT RUN     |                         |
 
 ### Reruns
 

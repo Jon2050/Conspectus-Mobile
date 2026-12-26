@@ -1,5 +1,6 @@
 // Persists user-defined manual transfer templates per Microsoft account and OneDrive DB binding.
 import { writable, type Readable } from 'svelte/store';
+import { notifySettingsChanged } from '@shared';
 import type { AddTransferPrefill } from '../transfers/addTransferPrefill';
 
 export interface ManualTransferTemplate extends AddTransferPrefill {
@@ -36,7 +37,7 @@ const isPositiveInteger = (value: unknown): value is number =>
 const toNullablePositiveInteger = (value: unknown): number | null =>
   isPositiveInteger(value) ? value : null;
 
-const normalizeTemplate = (value: unknown): ManualTransferTemplate | null => {
+export const normalizeManualTransferTemplate = (value: unknown): ManualTransferTemplate | null => {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -79,7 +80,7 @@ const readStoredTemplates = (
       Object.entries(parsed.templatesByContext).map(([contextKey, templates]) => [
         contextKey,
         (Array.isArray(templates) ? templates : [])
-          .map(normalizeTemplate)
+          .map(normalizeManualTransferTemplate)
           .filter((template) => template !== null),
       ]),
     );
@@ -122,6 +123,7 @@ export const createManualTransferTemplateStore = (
     }
     templatesByContext = next;
     set(templatesByContext);
+    notifySettingsChanged();
     return true;
   };
 
@@ -129,7 +131,7 @@ export const createManualTransferTemplateStore = (
     subscribe,
 
     save(contextKey, template): boolean {
-      const normalized = normalizeTemplate(template);
+      const normalized = normalizeManualTransferTemplate(template);
       if (normalized === null) return false;
       return update(contextKey, (templates) =>
         templates.some((candidate) => candidate.id === normalized.id)

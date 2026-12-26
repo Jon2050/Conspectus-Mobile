@@ -9,6 +9,7 @@ import type {
   GraphDriveItem,
   GraphErrorCode,
   GraphFileMetadata,
+  GraphPathFile,
   GraphUploadResult,
 } from './index';
 
@@ -140,6 +141,17 @@ const buildDriveItemPathUrl = (binding: DriveItemBinding): string => {
   const driveId = encodeURIComponent(binding.driveId);
   const itemPath = encodeDrivePath(binding.parentPath, binding.name);
   return `${GRAPH_API_BASE_URL}/drives/${driveId}/root:/${itemPath}`;
+};
+
+const splitDrivePath = (path: string): string[] =>
+  path.split('/').filter((segment) => segment.length > 0);
+
+/** Addresses an item of the signed-in user's own drive; no segments address its root folder. */
+const buildOwnDrivePathUrl = (segments: readonly string[], suffix = ''): string => {
+  const root = `${GRAPH_API_BASE_URL}/me/drive/root`;
+  return segments.length === 0
+    ? `${root}${suffix}`
+    : `${root}:/${segments.map(encodeURIComponent).join('/')}${suffix && `:${suffix}`}`;
 };
 
 const normalizeParentPath = (value: string): string => {
@@ -480,6 +492,98 @@ export const createGraphClient = (options: CreateGraphClientOptions): GraphClien
     return response;
   };
 
+  // Without a known version the request creates the file and fails when it already exists.
+  const putContent = async (
+    url: string,
+    bytes: Uint8Array,
+    expectedETag: string | null,
+    assertContext?: () => void,
+  ): Promise<GraphUploadResult> => {
+    let acceptedStatus: number | undefined;
+    try {
+      return await withRequestDeadline(async (signal) => {
+        const response = await executeRequest(
+          url,
+          {
+            method: 'PUT',
+            signal,
+            body: toRequestBody(bytes),
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              ...(expectedETag === null ? {} : { 'If-Match': expectedETag }),
+            },
+          },
+          assertContext,
+        );
+        acceptedStatus = response.status;
+        try {
+          const payload = await readJsonPayload(
+            response,
+            'Microsoft Graph upload response did not include the required file fields.',
+          );
+          return normalizeUploadResult(
+            payload,
+            'Microsoft Graph upload response did not include the required file fields.',
+          );
+        } catch (error) {
+          // The successful HTTP status already confirms remote acceptance, even if
+          // reading or validating the response fails. Callers must reconcile, not PUT again.
+          throw new GraphClientError(
+            'unknown',
+            'Microsoft Graph upload response did not include the required file fields.',
+            response.status,
+            error,
+          );
+        }
+      }, options.uploadTimeoutMs ?? 120_000);
+    } catch (error) {
+      if (error instanceof GraphClientError) throw error;
+      if (acceptedStatus !== undefined && acceptedStatus >= 200 && acceptedStatus < 300) {
+        throw new GraphClientError(
+          'unknown',
+          'Microsoft Graph accepted the upload but its response could not be read.',
+          acceptedStatus,
+          error,
+        );
+      }
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        throw normalizeNetworkError(error);
+      }
+      throw error;
+    }
+  };
+
+  const createMissingFolders = async (
+    folders: readonly string[],
+    assertContext?: () => void,
+  ): Promise<void> => {
+    for (const [index, name] of folders.entries()) {
+      try {
+        await boundedRead(
+          (signal) =>
+            executeRequest(
+              buildOwnDrivePathUrl(folders.slice(0, index), '/children'),
+              {
+                method: 'POST',
+                signal,
+                body: JSON.stringify({
+                  name,
+                  folder: {},
+                  '@microsoft.graph.conflictBehavior': 'fail',
+                }),
+                headers: { 'Content-Type': 'application/json' },
+              },
+              assertContext,
+            ),
+          options.readTimeoutMs ?? 30_000,
+        );
+      } catch (error) {
+        // An existing folder is exactly what the upload needs.
+        if (getErrorCode(error) !== 'conflict') throw error;
+      }
+    }
+  };
+
   return {
     async listChildren(folder): Promise<readonly GraphDriveItem[]> {
       return boundedRead(async (requestSignal) => {
@@ -734,57 +838,68 @@ export const createGraphClient = (options: CreateGraphClientOptions): GraphClien
         });
       }
 
-      let acceptedStatus: number | undefined;
-      try {
-        return await withRequestDeadline(async (signal) => {
-          const response = await executeRequest(
-            url,
-            {
-              method: 'PUT',
-              signal,
-              body: toRequestBody(bytes),
-              headers: {
-                'Content-Type': 'application/octet-stream',
-                'If-Match': expectedETag,
-              },
-            },
-            assertContext,
-          );
-          acceptedStatus = response.status;
+      return putContent(url, bytes, expectedETag, assertContext);
+    },
+
+    async readFileByPath(path, maxBytes, signal): Promise<GraphPathFile | null> {
+      return boundedRead(
+        async (requestSignal) => {
+          let response: Response;
           try {
-            const payload = await readJsonPayload(
-              response,
-              'Microsoft Graph upload response did not include the required file fields.',
-            );
-            return normalizeUploadResult(
-              payload,
-              'Microsoft Graph upload response did not include the required file fields.',
-            );
+            response = await executeRequest(buildOwnDrivePathUrl(splitDrivePath(path)), {
+              signal: requestSignal,
+              cache: 'no-store',
+            });
           } catch (error) {
-            // The successful HTTP status already confirms remote acceptance, even if
-            // reading or validating the response fails. Callers must reconcile, not PUT again.
-            throw new GraphClientError(
-              'unknown',
-              'Microsoft Graph upload response did not include the required file fields.',
-              response.status,
-              error,
-            );
+            if (getErrorCode(error) === 'not_found') return null;
+            throw error;
           }
-        }, options.uploadTimeoutMs ?? 120_000);
-      } catch (error) {
-        if (error instanceof GraphClientError) throw error;
-        if (acceptedStatus !== undefined && acceptedStatus >= 200 && acceptedStatus < 300) {
-          throw new GraphClientError(
-            'unknown',
-            'Microsoft Graph accepted the upload but its response could not be read.',
-            acceptedStatus,
-            error,
+
+          const invalidResponseMessage =
+            'Microsoft Graph path response did not include the required file fields.';
+          const payload = await readJsonPayload(response, invalidResponseMessage);
+          const { eTag, sizeBytes, lastModifiedDateTime } = normalizeGraphItemBase(
+            payload,
+            invalidResponseMessage,
           );
-        }
-        if (error instanceof DOMException && error.name === 'TimeoutError') {
-          throw normalizeNetworkError(error);
-        }
-        throw error;
+          if (sizeBytes > maxBytes) return { eTag, lastModifiedDateTime, bytes: null };
+
+          const download = await fetchFn(normalizeDownloadUrl(payload, invalidResponseMessage), {
+            signal: requestSignal,
+            cache: 'no-store',
+          });
+          if (!download.ok) throw await normalizeHttpError(download);
+          const bytes = new Uint8Array(await download.arrayBuffer());
+          return {
+            eTag,
+            lastModifiedDateTime,
+            bytes: bytes.byteLength > maxBytes ? null : bytes,
+          };
+        },
+        options.readTimeoutMs ?? 30_000,
+        signal,
+      );
+    },
+
+    async writeFileByPath(path, bytes, expectedETag, assertContext): Promise<GraphUploadResult> {
+      const segments = splitDrivePath(path);
+      const url = buildOwnDrivePathUrl(segments, '/content');
+      if (expectedETag !== null) return putContent(url, bytes, expectedETag, assertContext);
+
+      const create = () =>
+        putContent(
+          `${url}?@microsoft.graph.conflictBehavior=fail`,
+          bytes,
+          expectedETag,
+          assertContext,
+        );
+      try {
+        return await create();
+      } catch (error) {
+        // Graph does not document whether an upload creates missing parent folders.
+        if (getErrorCode(error) !== 'not_found') throw error;
+        await createMissingFolders(segments.slice(0, -1), assertContext);
+        return create();
       }
     },
   };

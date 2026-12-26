@@ -20,6 +20,8 @@ Expected public interfaces (`src/graph/index.ts`):
   metadata before promotion; URLs are transient and never persisted in cache metadata.
 - `GraphUploadResult`: post-upload metadata returned from Graph.
 - `GraphClient`: browse, metadata, short-lived download URL, download, and conditional-upload operations.
+- `readFileByPath` and `writeFileByPath`: small app-owned files in the signed-in user's own drive, with
+  create-only and eTag-guarded writes.
 - `createGraphClient`: factory that injects auth-backed bearer tokens into Graph requests.
 - `GraphErrorCode` and `GraphError`: normalized failure model for UI/services.
 - Read methods accept cancellation and bound the whole request, including response bodies, to
