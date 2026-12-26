@@ -20,7 +20,7 @@ export const appPath = (suffix = ''): string => `${APP_BASE_PATH}${suffix}`;
 export const expandSettingsSections = async (page: Page): Promise<void> => {
   if (!page.url().endsWith('#/settings')) return;
   await page.getByTestId('settings-account-section').locator('summary').waitFor();
-  for (const id of ['account', 'safety', 'display', 'build', 'database', 'receipt']) {
+  for (const id of ['account', 'safety', 'display', 'build', 'database', 'receipt', 'backup']) {
     const section = page.getByTestId(`settings-${id}-section`);
     if ((await section.count()) && (await section.getAttribute('open')) === null) {
       await section.locator(':scope > summary').click();
@@ -266,6 +266,8 @@ export type MockGraphClientOptions = {
   readonly uploadErrorSequence?: readonly MockGraphError[];
   readonly uploadDelayMs?: number;
   readonly failUploadWhenOfflineAfterDelay?: boolean;
+  /** Content of the settings backup that OneDrive already holds. */
+  readonly settingsBackup?: string;
 };
 
 export type MockStartupSnapshot = {
@@ -455,6 +457,11 @@ export const installMockGraphClient = async (
   options: MockGraphClientOptions = {},
 ): Promise<void> => {
   await page.addInitScript((mockOptions: MockGraphClientOptions) => {
+    // Outlives reloads, unlike the page, and local resets, unlike the app's own storage.
+    const readSettingsBackup = (): string | null =>
+      window.sessionStorage.getItem('mock-onedrive-settings-backup') ??
+      mockOptions.settingsBackup ??
+      null;
     let listChildrenCallCount = 0;
     let resolveFileByPathCallCount = 0;
     let getFileMetadataCallCount = 0;
@@ -692,6 +699,29 @@ export const installMockGraphClient = async (
 
         return {
           eTag: '"etag-2"',
+          sizeBytes: bytes.length,
+          lastModifiedDateTime: '2026-03-09T11:15:00Z',
+        };
+      },
+      // The settings backup is a file of its own; database call counts stay unaffected.
+      async readFileByPath() {
+        const content = readSettingsBackup();
+        return content === null
+          ? null
+          : {
+              eTag: content,
+              lastModifiedDateTime: '2026-03-09T11:15:00Z',
+              bytes: new TextEncoder().encode(content),
+            };
+      },
+      async writeFileByPath(_path: string, bytes: Uint8Array, expectedETag: string | null) {
+        if (readSettingsBackup() !== expectedETag) {
+          throw { code: 'conflict', message: 'Mock settings backup conflict.' };
+        }
+        const content = new TextDecoder().decode(bytes);
+        window.sessionStorage.setItem('mock-onedrive-settings-backup', content);
+        return {
+          eTag: content,
           sizeBytes: bytes.length,
           lastModifiedDateTime: '2026-03-09T11:15:00Z',
         };
@@ -1216,6 +1246,9 @@ export const installMockStartupNetworkState = async (
     ).__CONSPECTUS_APP_STARTUP_IS_ONLINE__ = nextIsOnline;
   }, isOnline);
 };
+
+export const getSettingsBackup = async (page: Page): Promise<string | null> =>
+  page.evaluate(() => window.sessionStorage.getItem('mock-onedrive-settings-backup'));
 
 export const getGraphListChildrenCallCount = async (page: Page): Promise<number> =>
   page.evaluate(() => {

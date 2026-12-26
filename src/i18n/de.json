@@ -326,7 +326,8 @@
       "database": "Datenbank",
       "receiptScanning": "Bon Scanning",
       "display": "Ansicht & Start",
-      "templates": "Transfer-Vorlagen"
+      "templates": "Transfer-Vorlagen",
+      "backup": "Sicherung"
     },
     "display": {
       "startupTabLabel": "Startseite",
@@ -366,7 +367,7 @@
       "description": "Verwende deinen eigenen OpenRouter-Schlüssel und wähle die Modelle zum Auslesen des Belegs, zum Erstellen der Transfers und für das Diktat.",
       "privacy": {
         "heading": "Datenschutz und wechselnde Verfügbarkeit",
-        "localKey": "Dein API-Schlüssel wird nur in diesem Browser für das aktive Microsoft-Konto gespeichert. Ein im Browser gespeicherter Schlüssel ist für Personen oder schädliche Skripte mit Zugriff auf dieses Browserprofil erreichbar; er ist nicht wie ein serverseitiges Geheimnis geschützt.",
+        "localKey": "Dein API-Schlüssel wird in diesem Browser und in der Einstellungssicherung in deinem OneDrive gespeichert. Wer Zugriff auf diese Datei hat, kann ihn lesen. Ein im Browser gespeicherter Schlüssel ist für Personen oder schädliche Skripte mit Zugriff auf dieses Browserprofil erreichbar; er ist nicht wie ein serverseitiges Geheimnis geschützt.",
         "stageOne": "Stufe 1 sendet das Belegfoto an OpenRouter und einen weitergeleiteten Vision-Anbieter.",
         "stageTwo": "Stufe 2 sendet nur die ausgelesenen Belegdaten an OpenRouter und einen weitergeleiteten Textanbieter; das Bild wird nicht erneut gesendet.",
         "providerPolicies": "Protokollierungs-, Aufbewahrungs- und Trainingsrichtlinien von OpenRouter und den weitergeleiteten Anbietern unterscheiden sich. Kostenlose Modelle können jederzeit verschwinden oder kostenpflichtig werden.",
@@ -460,10 +461,40 @@
     "reset": {
       "button": "Lokale App-Daten zurücksetzen",
       "title": "Lokale App-Daten zurücksetzen?",
-      "description": "Hiermit werden die lokale DB-Dateibindung, zwischengespeicherte App-Daten, Transfer-Vorlagen und OpenRouter-Beleg-KI-Einstellungen auf diesem Gerät gelöscht. Deine Microsoft-Anmeldung bleibt erhalten.",
+      "description": "Hiermit werden die lokale DB-Dateibindung, zwischengespeicherte App-Daten, Transfer-Vorlagen und OpenRouter-Beleg-KI-Einstellungen auf diesem Gerät gelöscht. Deine Microsoft-Anmeldung und die Sicherung in OneDrive bleiben erhalten.",
       "status": "Lokale App-Daten werden zurückgesetzt...",
       "cancel": "Abbrechen",
       "confirm": "Zurücksetzen bestätigen"
+    },
+    "backup": {
+      "description": "Deine Einstellungen, Transfer-Vorlagen und die Datenbankauswahl werden automatisch in deinem OneDrive gesichert: {path}",
+      "keyNotice": "Die Datei enthält auch deinen OpenRouter-Schlüssel in lesbarer Form.",
+      "lastBackup": "Letzte Sicherung",
+      "none": "Noch keine Sicherung",
+      "backUpNow": "Jetzt sichern",
+      "restore": "Wiederherstellen",
+      "restored": "Einstellungen wiederhergestellt.",
+      "confirmTitle": "Einstellungen wiederherstellen?",
+      "confirmDescription": "Die gesicherten Werte ersetzen die Einstellungen auf diesem Gerät. Was du auf einem anderen Gerät gelöscht hast, wird auch hier entfernt. Transfers und Konten bleiben unverändert.",
+      "offerTitle": "Einstellungen wiederherstellen?",
+      "offerDescription": "In deinem OneDrive liegt eine Sicherung mit Datenbankauswahl, Vorlagen und weiteren Einstellungen. Du kannst sie auch später in den Einstellungen wiederherstellen.",
+      "decline": "Nicht jetzt",
+      "status": {
+        "backing_up": "Einstellungen werden gesichert...",
+        "restoring": "Wird wiederhergestellt..."
+      },
+      "failure": {
+        "offline": "Dafür ist eine Internetverbindung nötig. Eine ausstehende Sicherung wird automatisch nachgeholt.",
+        "auth": "Deine Anmeldung ist abgelaufen. Melde dich erneut an.",
+        "connection": "OneDrive ist gerade nicht erreichbar. Eine ausstehende Sicherung wird automatisch nachgeholt.",
+        "storage_full": "Dein OneDrive-Speicher ist voll. Gib dort Speicherplatz frei; die Sicherung wird danach automatisch nachgeholt.",
+        "busy": "Gerade wird ein Transfer gespeichert. Versuche es gleich noch einmal.",
+        "no_backup": "In deinem OneDrive wurde keine Sicherung gefunden.",
+        "file_unreadable": "Die Sicherungsdatei in OneDrive ist nicht lesbar und wurde nicht verändert. Benenne sie um oder lösche sie, damit eine neue Sicherung angelegt werden kann.",
+        "section_unreadable": "Ein Teil der Sicherung ist nicht lesbar. Er wurde ausgelassen und in der Datei nicht verändert.",
+        "restore_incomplete": "Nicht alle Einstellungen konnten auf diesem Gerät gespeichert werden. Gib Speicherplatz frei und versuche es erneut.",
+        "unexpected": "Der Vorgang konnte nicht abgeschlossen werden. Eine ausstehende Sicherung wird automatisch nachgeholt."
+      }
     },
     "generalActions": {
       "signOut": "Abmelden",

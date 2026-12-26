@@ -40,6 +40,11 @@
   import { createSettingsOpenRouterController } from './settingsOpenRouterController';
   import { toDatabaseContextKey } from '../databaseSession';
   import { appLastUsedAccountsStore } from '../lastUsedAccountsStore';
+  import {
+    appSettingsBackupController,
+    type SettingsBackupController,
+  } from '../settingsBackup/settingsBackupController';
+  import SettingsBackupSection from './SettingsBackupSection.svelte';
   import { appManualTransferTemplateStore } from '../manualTransferTemplateStore';
   import {
     isStartupTabRouteKey,
@@ -58,6 +63,7 @@
   export let cacheStore: SettingsCacheStore = resolveSettingsCacheStore();
   export let graphClient: GraphClient = resolveSettingsGraphClient();
   export let syncStateStore: SyncStateStore = appSyncStateStore;
+  export let settingsBackupController: SettingsBackupController = appSettingsBackupController;
   export let onForceRefresh: (() => Promise<void>) | null = null;
 
   let state: SettingsAuthState = {
@@ -179,6 +185,7 @@
       openRouterController.clearAfterLocalReset();
       appLastUsedAccountsStore.clearAll();
       appManualTransferTemplateStore.clearAll();
+      settingsBackupController.clearLocalState();
     },
   });
   const unsubscribe = authController.subscribe((nextState) => {
@@ -186,6 +193,10 @@
     const wasAuthenticated = state.session.isAuthenticated;
     state = nextState;
     const nextAccountId = nextState.session.account?.homeAccountId ?? null;
+    // The controller state starts signed out on every visit, but backups must keep running.
+    settingsBackupController.activateAccount(
+      authClient.getSession().account?.homeAccountId ?? null,
+    );
     authOperationIsPending = nextState.operation !== 'idle';
     authStatusMessage = buildStatusMessage(nextState);
     bindingStatusMessage = buildBindingStatusMessage(bindingState);
@@ -586,6 +597,12 @@
         />
       </SettingsSection>
     {/if}
+  {/if}
+
+  {#if state.session.isAuthenticated}
+    <SettingsSection title={$_('settings.sections.backup')} testId="settings-backup-section">
+      <SettingsBackupSection controller={settingsBackupController} />
+    </SettingsSection>
   {/if}
 
   <SettingsSection title={$_('settings.sections.display')} testId="settings-display-section">

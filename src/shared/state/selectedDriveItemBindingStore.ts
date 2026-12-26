@@ -2,6 +2,8 @@
 import { writable, type Readable } from 'svelte/store';
 import type { DriveItemBinding } from '@graph';
 
+import { notifySettingsChanged } from './settingsChangeSignal';
+
 export interface SelectedDriveItemBindingStore extends Readable<DriveItemBinding | null> {
   setActiveAccountId(accountId: string | null): void;
   setBinding(binding: DriveItemBinding): void;
@@ -37,7 +39,7 @@ interface LegacyPersistedBindingPayload {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const isDriveItemBinding = (value: unknown): value is DriveItemBinding =>
+export const isDriveItemBinding = (value: unknown): value is DriveItemBinding =>
   isRecord(value) &&
   typeof value.driveId === 'string' &&
   typeof value.itemId === 'string' &&
@@ -189,16 +191,16 @@ export const createSelectedDriveItemBindingStore = (
     try {
       if (Object.keys(bindingsByAccountId).length === 0) {
         storage.removeItem(storageKey);
-        return;
+      } else {
+        storage.setItem(
+          storageKey,
+          JSON.stringify({
+            version: PERSISTED_BINDING_SCHEMA_VERSION,
+            bindingsByAccountId,
+          } satisfies PersistedBindingPayload),
+        );
       }
-
-      storage.setItem(
-        storageKey,
-        JSON.stringify({
-          version: PERSISTED_BINDING_SCHEMA_VERSION,
-          bindingsByAccountId,
-        } satisfies PersistedBindingPayload),
-      );
+      notifySettingsChanged();
     } catch {
       // Persistence failures should not block in-memory state updates.
     }

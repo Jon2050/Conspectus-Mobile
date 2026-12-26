@@ -40,6 +40,11 @@
   import AddRoute from './routes/AddRoute.svelte';
   import type SettingsRoute from './routes/SettingsRoute.svelte';
   import ToastContainer from './components/ToastContainer.svelte';
+  import SettingsRestoreOffer from './components/SettingsRestoreOffer.svelte';
+  import {
+    appSettingsBackupController,
+    type SettingsBackupController,
+  } from './settingsBackup/settingsBackupController';
   import ServiceWorkerUpdateBanner from './components/ServiceWorkerUpdateBanner.svelte';
   import {
     appServiceWorkerUpdateController,
@@ -125,6 +130,7 @@
     createReceiptTransferPreparationController();
   export let receiptCommitController: ReceiptTransferCommitController =
     createReceiptTransferCommitController();
+  export let settingsBackupController: SettingsBackupController = appSettingsBackupController;
   export let showLoadingPlaceholder = true;
 
   let editedTransfer: TransferRecord | null = null;
@@ -565,8 +571,12 @@
   const handleDocumentVisibilityChange = (): void => {
     if (hasPerformedInitialSync && document.visibilityState === 'visible') {
       void performSync(get(appSelectedDriveItemBindingStore));
+      settingsBackupController.retry();
     }
   };
+  const unsubscribeNetworkState = networkStateStore.subscribe((isOnline) => {
+    if (isOnline) settingsBackupController.retry();
+  });
 
   const logStartupFreshnessDecision = (
     decision: StartupFreshnessDecision,
@@ -639,6 +649,10 @@
           void discardSharedReceipt();
         }
         showLoadingPlaceholder = false;
+        // Runs in the background, only after the database decision that startup waits for.
+        settingsBackupController.activateAccount(
+          resolveAppAuthClient().getSession().account?.homeAccountId ?? null,
+        );
         await tick();
         performance.measure('conspectus:first-data-decision', {
           start: startupStart,
@@ -681,6 +695,7 @@
     unsubscribeReceiptCommitController();
     unsubscribeDatabaseSessionIdle();
     unsubscribeSelectedBinding();
+    unsubscribeNetworkState();
     appShellIsMounted = false;
     refreshController.dispose();
     if (ownedReceiptCaptureController === null) {
@@ -741,6 +756,8 @@
       </button>
     </section>
   {/if}
+
+  <SettingsRestoreOffer controller={settingsBackupController} />
 
   {#if missingFileRecoveryIsRequired}
     <section class="file-recovery" role="alert" data-testid="missing-file-recovery">
@@ -866,73 +883,76 @@
       <h1>{$_('appShell.title')}</h1>
     </header>
     <div class="app-content__page">
-      {#if showLoadingPlaceholder}
-        <LoadingPlaceholder />
-      {:else if refreshHasFailed && currentRoute !== 'settings'}
-        {#if !staleTokenRecoveryIsRequired && !missingFileRecoveryIsRequired}
-          <section role="alert" data-testid="database-recovery">
-            <p>{$syncStateStore.message}</p>
-            {#if ['database_invalid', 'permission_denied'].includes($syncStateStore.branch ?? '')}
-              <button
-                type="button"
-                class="app-button app-button--primary"
-                on:click={openMissingFileRecovery}
-              >
-                {$_('appShell.selectAnotherFile')}
-              </button>
-            {:else}
-              <button
-                type="button"
-                class="app-button app-button--primary"
-                disabled={!$networkStateStore || forceRefreshIsRunning}
-                on:click={() => void requestForceRefresh()}
-              >
-                {$_('sync.failure.retry')}
-              </button>
-            {/if}
-          </section>
+      {#key $settingsBackupController.restoreRevision}
+        {#if showLoadingPlaceholder}
+          <LoadingPlaceholder />
+        {:else if refreshHasFailed && currentRoute !== 'settings'}
+          {#if !staleTokenRecoveryIsRequired && !missingFileRecoveryIsRequired}
+            <section role="alert" data-testid="database-recovery">
+              <p>{$syncStateStore.message}</p>
+              {#if ['database_invalid', 'permission_denied'].includes($syncStateStore.branch ?? '')}
+                <button
+                  type="button"
+                  class="app-button app-button--primary"
+                  on:click={openMissingFileRecovery}
+                >
+                  {$_('appShell.selectAnotherFile')}
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  class="app-button app-button--primary"
+                  disabled={!$networkStateStore || forceRefreshIsRunning}
+                  on:click={() => void requestForceRefresh()}
+                >
+                  {$_('sync.failure.retry')}
+                </button>
+              {/if}
+            </section>
+          {/if}
+        {:else if currentRoute === 'accounts'}
+          <AccountsRoute {syncStateStore} />
+        {:else if currentRoute === 'transfers'}
+          <TransfersRoute onEditTransfer={openTransferEditor} {syncStateStore} />
+        {:else if currentRoute === 'add'}
+          <AddRoute
+            bind:fields={addTransferFields}
+            saveController={addTransferSaveController}
+            receiptCaptureController={effectiveReceiptCaptureController}
+            {resolveReceiptRules}
+            {resolveDictationConfiguration}
+            request={addRequest}
+            onRequestConsumed={handleAddRequestConsumed}
+            opensCameraOnRequest={!cameraWasOpenedByMenu}
+            {capturedReceiptFile}
+            onCapturedReceiptConsumed={() => {
+              capturedReceiptFile = null;
+            }}
+            receiptAnalysisController={effectiveReceiptAnalysisController}
+            {receiptPreparationController}
+            {receiptCommitController}
+            {resolveReceiptCommitIdentity}
+            {lastUsedContextKey}
+            {networkStateStore}
+            canOpenPanel={addTransferDatabaseIsReady}
+            {canCreateTransfer}
+          />
+        {:else if SettingsComponent !== null}
+          <svelte:component
+            this={SettingsComponent}
+            {syncStateStore}
+            {settingsBackupController}
+            onForceRefresh={requestForceRefresh}
+          />
+        {:else if settingsLoadFailed}
+          <p role="alert">{$_('sync.failure.view')}</p>
+          <button type="button" class="app-button" on:click={loadSettings}
+            >{$_('sync.failure.retryView')}</button
+          >
+        {:else}
+          <div data-testid="route-settings"><LoadingPlaceholder /></div>
         {/if}
-      {:else if currentRoute === 'accounts'}
-        <AccountsRoute {syncStateStore} />
-      {:else if currentRoute === 'transfers'}
-        <TransfersRoute onEditTransfer={openTransferEditor} {syncStateStore} />
-      {:else if currentRoute === 'add'}
-        <AddRoute
-          bind:fields={addTransferFields}
-          saveController={addTransferSaveController}
-          receiptCaptureController={effectiveReceiptCaptureController}
-          {resolveReceiptRules}
-          {resolveDictationConfiguration}
-          request={addRequest}
-          onRequestConsumed={handleAddRequestConsumed}
-          opensCameraOnRequest={!cameraWasOpenedByMenu}
-          {capturedReceiptFile}
-          onCapturedReceiptConsumed={() => {
-            capturedReceiptFile = null;
-          }}
-          receiptAnalysisController={effectiveReceiptAnalysisController}
-          {receiptPreparationController}
-          {receiptCommitController}
-          {resolveReceiptCommitIdentity}
-          {lastUsedContextKey}
-          {networkStateStore}
-          canOpenPanel={addTransferDatabaseIsReady}
-          {canCreateTransfer}
-        />
-      {:else if SettingsComponent !== null}
-        <svelte:component
-          this={SettingsComponent}
-          {syncStateStore}
-          onForceRefresh={requestForceRefresh}
-        />
-      {:else if settingsLoadFailed}
-        <p role="alert">{$_('sync.failure.view')}</p>
-        <button type="button" class="app-button" on:click={loadSettings}
-          >{$_('sync.failure.retryView')}</button
-        >
-      {:else}
-        <div data-testid="route-settings"><LoadingPlaceholder /></div>
-      {/if}
+      {/key}
     </div>
   </main>
 

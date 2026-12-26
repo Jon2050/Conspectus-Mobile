@@ -149,12 +149,13 @@ target and external links such as Apple Shortcuts. `app-shell/addRouteRequest.ts
 
 ## Receipt AI configuration and privacy
 
-Receipt AI uses a user-owned OpenRouter API key stored only in the browser. The configuration record
+Receipt AI uses a user-owned OpenRouter API key stored in the browser and in the
+[settings backup](#settings-backup) of the user's own OneDrive. The configuration record
 is schema-versioned and keyed by the active Microsoft `homeAccountId`; it contains the key, an
 independent model ID and optional gateway-declared reasoning capabilities for each AI role, and a
 user override of the receipt-item grouping rules. Schema 2 reads schema-1 settings without discarding
 keys, model selections or rules; the next successful settings write migrates the payload.
-It is never synchronized to OneDrive. Both complete stage prompts and the current default grouping
+Both complete stage prompts and the current default grouping
 rules remain versioned application assets instead of persisted user data.
 An existing `transferRulesOverride` is user-owned opaque text and must survive app releases,
 prompt/default-rule updates, storage migrations, catalog refreshes, and key/model changes verbatim.
@@ -199,7 +200,8 @@ The key is write-only in the UI after successful validation: the app displays on
 state and does not put it in URLs, logs, telemetry, provider error text, service-worker caches, or
 diagnostics. Browser storage is not equivalent to a server-held secret; code running in or people
 controlling the same browser profile may be able to access it. Confirmed local reset removes the
-record, and explicit OpenRouter deletion removes the complete record for the active account.
+record, and explicit OpenRouter deletion removes the complete record for the active account, also from
+the settings backup.
 
 Receipt capture keeps one photo button in New Transfer. On iOS and desktop it directly opens the
 existing native image picker with `accept="image/*,application/pdf"` and no `capture` hint; iOS owns its camera/photo
@@ -595,7 +597,8 @@ reuse, and application operation:
 - per-account, per-binding last-used manual and receipt account IDs (`conspectus.lastUsedAccounts`),
   recorded only after confirmed save commits to power quick-select buttons and the receipt shortcut;
 - schema-versioned manual transfer templates per account and binding
-  (`conspectus.manualTransferTemplates`), managed in Settings.
+  (`conspectus.manualTransferTemplates`), managed in Settings;
+- a per-account record of the last settings backup (`conspectus.settingsBackup`), see below.
 
 Confirmed local reset clears app-owned bindings, database snapshots, and app cache data after
 closing active Dexie connections. It also clears OpenRouter receipt settings, stored last-used
@@ -603,7 +606,71 @@ account quick-select entries (`conspectus.lastUsedAccounts`), manual transfer te
 intentionally preserves the Microsoft authentication session, restoration hint, and browser-wide
 presentation preferences (startup tab, Transfers monthly summary toggles, and transfer-list sort
 order) so the user can rebind without an unnecessary sign-in. Sign-out remains a separate explicit
-action.
+action. The reset also forgets the last settings backup, so it can neither delete nor change the file in
+OneDrive, and the app offers to restore that file afterwards.
+
+## Settings backup
+
+Browser storage is lost when the PWA is reinstalled. `app-shell/settingsBackup` therefore keeps one JSON
+file, `/Apps/Conspectus Mobile/settings.json`, in the signed-in user's OneDrive. It uses the existing
+`Files.ReadWrite` scope.
+
+Included are the database binding, transfer templates, last-used accounts, startup tab, transfer sort
+order, monthly summary options and all OpenRouter settings. MSAL data and restoration hints, database
+snapshots, sync metadata, receipts and session state are never part of the file. Startup tab, sort order
+and summary options are shared by all accounts in the same browser and thus end up in each account's file.
+
+Privacy: the file contains the OpenRouter key in readable form. Anyone with access to the user's OneDrive
+can read it, and OneDrive keeps earlier file versions for a while after the key was deleted in Settings.
+A key that must no longer work has to be revoked at OpenRouter. The local backup record stores only a
+SHA-256 hash of the key; the key never appears in URLs, logs or error texts.
+
+### Compatibility contract
+
+The file must stay readable for every app version on every platform:
+
+- UTF-8 JSON with `format: "conspectus-mobile-settings"`, `schemaVersion`, a random `backupId` of the file
+  and `sections`. It contains no device, browser or sign-in identifier; database-specific entries are keyed by drive and item ID, which
+  are the same on every device of the account.
+- Changes are additive only. Section names, field names and meanings never change, so `schemaVersion`
+  stays 1. A higher number is read as far as possible and written back unchanged.
+- Unknown top-level data, sections, fields and entries survive when an older version writes the file.
+  Unknown data goes only with the object it describes: when the user deletes an entry or the OpenRouter
+  configuration, or selects another database (drive or item ID) or model (ID). Numbers must fit a
+  JavaScript number.
+- Missing sections and fields leave the local value unchanged and are added by the next backup.
+- Every section is validated separately with the rules of its store. An unusable section is skipped,
+  reported in Settings and stays in the file until the user changes that setting on the device.
+- A file that is not valid JSON, has another format or exceeds 1 MiB is never overwritten.
+
+`settingsBackupSections.ts` is the only registry. A new persisted setting needs one entry there and a call
+to `notifySettingsChanged` where it is stored. `tests/fixtures/settings-backup/v1.json` is frozen: never
+edit it to make a test pass.
+
+### Writing and restoring
+
+- A backup runs 3 seconds after a change, after startup when something is not backed up yet, and again
+  when the app returns to the foreground or comes online. It starts only after the first database decision,
+  waits for a running transfer write, and never opens a sign-in. Failures appear only in Settings.
+- The app compares the local settings with those of the last confirmed backup and applies only the
+  difference to the current file. Changes from several devices are thus combined; on a real conflict the
+  device that writes wins. Without a confirmed backup nothing is deleted and defaults replace nothing.
+  Model and reasoning level, and the parts of the database binding, are always taken together.
+- Updates use `If-Match`; creation fails if the file exists. After a conflict the app reads and merges
+  again, at most four times. Settings whose upload outcome is unknown stay recorded in one combined entry
+  of bounded size, so a deletion after a lost response still reaches the file.
+- Data that was backed up here and is now missing from the file was deleted on another device. It is not
+  uploaded again unless the user changes it here; for OpenRouter only a new key counts as such a change.
+  If the `backupId` differs, the file was deleted and started anew, and nothing counts as deleted.
+  Going back to an older file version in OneDrive keeps the `backupId`: templates and OpenRouter settings
+  missing from that version count as deleted.
+- Every step checks that the account is still active, including directly before the upload request.
+- Other devices never change local settings by themselves. An installation without account settings offers
+  the restore once; Settings offers it at any time. A restore prefers the values of the file, removes
+  templates and OpenRouter settings that another device deleted, keeps what was never backed up or was
+  edited here since (for OpenRouter, only a new key), checks
+  that the browser stored everything, and then selects the database, which starts the normal open flow
+  including its recovery for missing files. Open views are rebuilt with the restored values.
 
 ## PWA lifecycle and deployment
 

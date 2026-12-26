@@ -38,6 +38,8 @@ describe('graph barrel contract', () => {
         getFileDownloadUrl: expect.any(Function),
         downloadFile: expect.any(Function),
         uploadFile: expect.any(Function),
+        readFileByPath: expect.any(Function),
+        writeFileByPath: expect.any(Function),
       }),
     );
   });

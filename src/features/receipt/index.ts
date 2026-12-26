@@ -41,7 +41,11 @@ export type {
   ReadyOpenRouterReceiptConfiguration,
   StoredOpenRouterReceiptSettings,
 } from './openRouterReceiptConfiguration';
-export { createOpenRouterSettingsStore, openRouterSettingsStore } from './openRouterSettingsStore';
+export {
+  createOpenRouterSettingsStore,
+  normalizeOpenRouterSettings,
+  openRouterSettingsStore,
+} from './openRouterSettingsStore';
 export type {
   OpenRouterSettingsStorageAdapter,
   OpenRouterSettingsStore,

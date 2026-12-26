@@ -1,4 +1,6 @@
 // Keeps the preferred default startup tab in browser storage with safe fallback to Accounts.
+import { notifySettingsChanged } from '@shared';
+
 export const STARTUP_TAB_ROUTES = ['accounts', 'transfers', 'add'] as const;
 
 export type StartupTabRouteKey = (typeof STARTUP_TAB_ROUTES)[number];
@@ -30,6 +32,7 @@ export const saveStartupTabPreference = (route: StartupTabRouteKey): void => {
   try {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, route);
+      notifySettingsChanged();
     }
   } catch {
     // Preference changes remain safe even if browser persistence is blocked.

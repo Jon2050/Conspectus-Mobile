@@ -13,7 +13,7 @@ test('starts every settings section collapsed and keeps each section independent
   await installReadyAddTransferTestDb(page);
   await page.goto(appPath('#/settings'));
   const sections = page.locator('.settings-section');
-  await expect(sections).toHaveCount(7);
+  await expect(sections).toHaveCount(8);
   for (const section of await sections.all()) {
     await expect(section).not.toHaveAttribute('open');
   }
@@ -32,7 +32,7 @@ test('starts every settings section collapsed and keeps each section independent
   await page.getByTestId('settings-safety-section').locator('summary').click();
   await expect(page.getByTestId('settings-safety-recovery')).toBeVisible();
   await page.reload();
-  await expect(sections).toHaveCount(7);
+  await expect(sections).toHaveCount(8);
   await expect(page.locator('.settings-section[open]')).toHaveCount(0);
 });
 

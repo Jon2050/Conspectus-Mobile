@@ -1,4 +1,6 @@
 // Persists schema-versioned OpenRouter receipt settings separately for each Microsoft account.
+import { notifySettingsChanged } from '@shared';
+
 import type {
   StoredModelReasoning,
   StoredOpenRouterReceiptSettings,
@@ -102,6 +104,23 @@ const readReasoning = (
   };
 };
 
+/** Drops unusable reasoning metadata; null when the settings themselves are unusable. */
+export const normalizeOpenRouterSettings = (
+  settings: unknown,
+): StoredOpenRouterReceiptSettings | null => {
+  if (!isStoredSettings(settings)) return null;
+  const base = { ...settings };
+  delete base.visionReasoning;
+  delete base.transferReasoning;
+  const vision = readReasoning(settings.visionReasoning, settings.visionModelId);
+  const transfer = readReasoning(settings.transferReasoning, settings.transferModelId);
+  return {
+    ...base,
+    ...(vision ? { visionReasoning: vision } : {}),
+    ...(transfer ? { transferReasoning: transfer } : {}),
+  };
+};
+
 const parsePayload = (value: unknown): OpenRouterSettingsPayload | null => {
   if (
     !isRecord(value) ||
@@ -113,25 +132,16 @@ const parsePayload = (value: unknown): OpenRouterSettingsPayload | null => {
 
   const settingsByAccountId: Record<string, StoredOpenRouterReceiptSettings> = {};
   for (const [accountId, settings] of Object.entries(value.settingsByAccountId)) {
-    if (!accountId.trim() || !isStoredSettings(settings)) {
+    // Schema 1 had no reasoning metadata.
+    const normalized = normalizeOpenRouterSettings(
+      value.version === 1 && isRecord(settings)
+        ? { ...settings, visionReasoning: undefined, transferReasoning: undefined }
+        : settings,
+    );
+    if (!accountId.trim() || normalized === null) {
       return null;
     }
-    const base = { ...settings };
-    delete base.visionReasoning;
-    delete base.transferReasoning;
-    const vision =
-      value.version === 2
-        ? readReasoning(settings.visionReasoning, settings.visionModelId)
-        : undefined;
-    const transfer =
-      value.version === 2
-        ? readReasoning(settings.transferReasoning, settings.transferModelId)
-        : undefined;
-    settingsByAccountId[accountId] = {
-      ...base,
-      ...(vision ? { visionReasoning: vision } : {}),
-      ...(transfer ? { transferReasoning: transfer } : {}),
-    };
+    settingsByAccountId[accountId] = normalized;
   }
 
   return {
@@ -178,19 +188,19 @@ export const createOpenRouterSettingsStore = (
     try {
       if (Object.keys(settingsByAccountId).length === 0) {
         storage.removeItem(storageKey);
-        return;
+      } else {
+        storage.setItem(
+          storageKey,
+          JSON.stringify({
+            version: OPENROUTER_SETTINGS_SCHEMA_VERSION,
+            settingsByAccountId,
+          } satisfies OpenRouterSettingsPayload),
+        );
       }
-
-      storage.setItem(
-        storageKey,
-        JSON.stringify({
-          version: OPENROUTER_SETTINGS_SCHEMA_VERSION,
-          settingsByAccountId,
-        } satisfies OpenRouterSettingsPayload),
-      );
     } catch {
       throw new OpenRouterSettingsStorageError();
     }
+    notifySettingsChanged();
   };
 
   return {

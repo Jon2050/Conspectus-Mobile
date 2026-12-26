@@ -93,7 +93,7 @@ Scope rationale:
 - `openid`: required for OpenID Connect sign-in.
 - `profile`: required for basic account claims used in session UI/state.
 - `offline_access`: enables refresh-token based silent session continuation.
-- `Files.ReadWrite`: minimum delegated Graph permission for OneDrive DB metadata read, DB download, and conditional DB upload.
+- `Files.ReadWrite`: minimum delegated Graph permission for OneDrive DB metadata read, DB download, conditional DB upload, and the settings backup file.
 
 Explicitly not requested:
 

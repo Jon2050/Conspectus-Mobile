@@ -16,6 +16,7 @@ Provide fast mobile access to a personal Conspectus SQLite database stored in On
 - Scan receipts from the camera, images, PDFs, the clipboard or the Android share sheet.
 - Tap a transfer to edit all booking fields or delete it, with matching balance updates.
 - Online read access with eTag-verified cached snapshot reuse.
+- Automatic settings backup in your OneDrive, restored after a reinstallation or on another device.
 
 ## Quick Receipt Scan on iPhone
 
@@ -49,9 +50,10 @@ Android share-sheet entry belong to the installation:
   `chrome://webapks` in Chrome, tap Update for Conspectus, then start and close the app. No
   reinstallation is needed.
 - **iOS** keeps the icon until the app is removed and added again. Each Home Screen app has its own
-  storage, so sign-in, database selection, Receipt AI settings and templates must be set up again. Add
-  and set up the new app before deleting the old one. iOS offers neither long-press shortcuts nor a
-  share-sheet entry for web apps.
+  storage. Before removing the old app, check in Settings under Backup that the last backup is recent.
+  After signing in to the new app, accept the offer to restore your settings; database selection,
+  templates and Receipt AI settings return from your OneDrive. iOS offers neither long-press shortcuts
+  nor a share-sheet entry for web apps.
 
 ## Non-Goals (MVP)
 

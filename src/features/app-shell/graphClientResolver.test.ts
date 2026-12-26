@@ -39,6 +39,8 @@ const createStubGraphClient = (): GraphClient => ({
   })),
   getFileDownloadUrl: vi.fn(async () => 'https://download.example.com/conspectus.db'),
   downloadFile: vi.fn(async () => Uint8Array.from([1])),
+  readFileByPath: vi.fn(),
+  writeFileByPath: vi.fn(),
   uploadFile: vi.fn(async () => ({
     eTag: '"etag-2"',
     sizeBytes: 1,

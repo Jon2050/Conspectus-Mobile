@@ -1,5 +1,6 @@
 // Persists last committed manual and receipt account IDs per Microsoft account and OneDrive DB binding.
 import { writable, type Readable } from 'svelte/store';
+import { notifySettingsChanged } from '@shared';
 
 export interface LastUsedAccountsEntry {
   readonly manualFromAccountId: number | null;
@@ -43,7 +44,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const toNullablePositiveId = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
 
-const normalizeEntry = (value: unknown): LastUsedAccountsEntry | null => {
+export const normalizeLastUsedAccountsEntry = (value: unknown): LastUsedAccountsEntry | null => {
   if (!isRecord(value)) {
     return null;
   }
@@ -93,7 +94,7 @@ const readStoredEntries = (
       if (contextKey.trim().length === 0) {
         continue;
       }
-      const normalized = normalizeEntry(candidate);
+      const normalized = normalizeLastUsedAccountsEntry(candidate);
       if (normalized !== null) {
         result[contextKey] = normalized;
       }
@@ -135,16 +136,16 @@ export const createLastUsedAccountsStore = (options?: {
     try {
       if (Object.keys(entriesByContext).length === 0) {
         storage.removeItem(storageKey);
-        return;
+      } else {
+        storage.setItem(
+          storageKey,
+          JSON.stringify({
+            version: SCHEMA_VERSION,
+            entriesByContext,
+          } satisfies PersistedLastUsedAccountsPayload),
+        );
       }
-
-      storage.setItem(
-        storageKey,
-        JSON.stringify({
-          version: SCHEMA_VERSION,
-          entriesByContext,
-        } satisfies PersistedLastUsedAccountsPayload),
-      );
+      notifySettingsChanged();
     } catch {
       // Storage failures must never interrupt a committed transfer save.
     }
@@ -167,7 +168,7 @@ export const createLastUsedAccountsStore = (options?: {
       }
 
       const previous = entriesByContext[contextKey] ?? EMPTY_ENTRY;
-      const nextEntry = normalizeEntry({
+      const nextEntry = normalizeLastUsedAccountsEntry({
         manualFromAccountId:
           patch.manualFromAccountId !== undefined
             ? patch.manualFromAccountId

@@ -35,6 +35,13 @@ export interface GraphUploadResult {
   readonly lastModifiedDateTime: string;
 }
 
+export interface GraphPathFile {
+  readonly eTag: string;
+  readonly lastModifiedDateTime: string;
+  /** Null when the file exceeds the caller's size limit. */
+  readonly bytes: Uint8Array | null;
+}
+
 export type GraphErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -66,6 +73,19 @@ export interface GraphClient {
     bytes: Uint8Array,
     expectedETag: string,
     onProgress?: (loadedBytes: number, totalBytes: number | null) => void,
+    assertContext?: () => void,
+  ): Promise<GraphUploadResult>;
+  /** Reads a small file of the signed-in user's own drive; null when it does not exist. */
+  readFileByPath(
+    path: string,
+    maxBytes: number,
+    signal?: AbortSignal,
+  ): Promise<GraphPathFile | null>;
+  /** Updates exactly the expected version, or creates the file when no version is given. */
+  writeFileByPath(
+    path: string,
+    bytes: Uint8Array,
+    expectedETag: string | null,
     assertContext?: () => void,
   ): Promise<GraphUploadResult>;
 }

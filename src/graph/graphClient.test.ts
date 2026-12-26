@@ -971,4 +971,106 @@ describe('createGraphClient', () => {
     expect(onProgress).toHaveBeenCalledWith(5, 10);
     expect(onProgress).toHaveBeenCalledWith(10, 10);
   });
+
+  describe('files of the own drive addressed by path', () => {
+    const PATH = '/Apps/Conspectus Mobile/settings.json';
+    const FILE_URL =
+      'https://graph.microsoft.com/v1.0/me/drive/root:/Apps/Conspectus%20Mobile/settings.json';
+    const CREATE_URL = `${FILE_URL}:/content?@microsoft.graph.conflictBehavior=fail`;
+    const ITEM = {
+      eTag: '"v1"',
+      size: 5,
+      lastModifiedDateTime: '2026-03-09T11:00:00Z',
+      '@microsoft.graph.downloadUrl': 'https://download.example.com/settings',
+    };
+    const createClient = (...responses: readonly Response[]) => {
+      const fetchFn = vi.fn<(input: string, init: RequestInit | undefined) => Promise<Response>>();
+      responses.forEach((response) => fetchFn.mockResolvedValueOnce(response));
+      return { fetchFn, client: createGraphClient({ authClient: createAuthClient(), fetchFn }) };
+    };
+
+    it('reads the content without sending the token to the download host', async () => {
+      const { client, fetchFn } = createClient(createJsonResponse(ITEM), new Response('hello'));
+
+      const file = await client.readFileByPath(PATH, 100);
+
+      expect(file?.eTag).toBe('"v1"');
+      expect(new TextDecoder().decode(file!.bytes!)).toBe('hello');
+      expect(fetchFn.mock.calls[0]![0]).toBe(FILE_URL);
+      expect(getRequestHeaders(fetchFn.mock.calls[1]!).has('Authorization')).toBe(false);
+    });
+
+    it('distinguishes a missing file from a failed download and an oversized file', async () => {
+      const missing = createClient(new Response(null, { status: 404 }));
+      await expect(missing.client.readFileByPath(PATH, 100)).resolves.toBeNull();
+
+      const failed = createClient(createJsonResponse(ITEM), new Response(null, { status: 404 }));
+      await expect(failed.client.readFileByPath(PATH, 100)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+
+      const oversized = createClient(createJsonResponse(ITEM));
+      await expect(oversized.client.readFileByPath(PATH, 4)).resolves.toEqual({
+        eTag: '"v1"',
+        lastModifiedDateTime: ITEM.lastModifiedDateTime,
+        bytes: null,
+      });
+      expect(oversized.fetchFn).toHaveBeenCalledOnce();
+    });
+
+    it('updates only the expected version', async () => {
+      const { client, fetchFn } = createClient(new Response(null, { status: 412 }));
+
+      await expect(client.writeFileByPath(PATH, Uint8Array.of(1), '"v1"')).rejects.toMatchObject({
+        code: 'conflict',
+      });
+
+      const [url, init] = fetchFn.mock.calls[0]!;
+      expect(url).toBe(`${FILE_URL}:/content`);
+      expect(init?.method).toBe('PUT');
+      expect(getRequestHeaders(fetchFn.mock.calls[0]!).get('If-Match')).toBe('"v1"');
+    });
+
+    it('creates a file without replacing one that another device just created', async () => {
+      const { client, fetchFn } = createClient(new Response(null, { status: 409 }));
+
+      await expect(client.writeFileByPath(PATH, Uint8Array.of(1), null)).rejects.toMatchObject({
+        code: 'conflict',
+      });
+
+      expect(fetchFn).toHaveBeenCalledOnce();
+      expect(fetchFn.mock.calls[0]![0]).toBe(CREATE_URL);
+      expect(getRequestHeaders(fetchFn.mock.calls[0]!).has('If-Match')).toBe(false);
+    });
+
+    it('creates missing parent folders and accepts existing ones', async () => {
+      const { client, fetchFn } = createClient(
+        new Response(null, { status: 404 }),
+        new Response(null, { status: 409 }),
+        createJsonResponse({}, 201),
+        createJsonResponse(ITEM, 201),
+      );
+
+      await expect(client.writeFileByPath(PATH, Uint8Array.of(1), null)).resolves.toMatchObject({
+        eTag: '"v1"',
+      });
+
+      expect(fetchFn.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
+        ['PUT', CREATE_URL],
+        ['POST', 'https://graph.microsoft.com/v1.0/me/drive/root/children'],
+        ['POST', 'https://graph.microsoft.com/v1.0/me/drive/root:/Apps:/children'],
+        ['PUT', CREATE_URL],
+      ]);
+    });
+
+    it('sends nothing when the account changed while the token was acquired', async () => {
+      const { client, fetchFn } = createClient();
+      await expect(
+        client.writeFileByPath(PATH, Uint8Array.of(1), null, () => {
+          throw new Error('superseded');
+        }),
+      ).rejects.toThrow('superseded');
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+  });
 });

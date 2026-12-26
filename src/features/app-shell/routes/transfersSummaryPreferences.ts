@@ -1,4 +1,6 @@
 // Persists per-browser visibility toggles for the monthly summary strip on Transfers.
+import { notifySettingsChanged } from '@shared';
+
 export interface TransfersSummaryPreferences {
   readonly showIncome: boolean;
   readonly showExpenses: boolean;
@@ -55,6 +57,7 @@ export const saveTransfersSummaryPreferences = (preferences: TransfersSummaryPre
   try {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      notifySettingsChanged();
     }
   } catch {
     // Summary visibility controls remain usable in memory even when persistence is blocked.
