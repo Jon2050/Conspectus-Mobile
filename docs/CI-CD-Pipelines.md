@@ -239,7 +239,7 @@ When a budget is exceeded:
   - fails if started from a branch other than `main`
   - fails if the current `main` commit has no successful `Quality` run
   - fails if the fresh dependency audit reports a high or critical vulnerability
-  - fails if the production build, metadata generation, or artifact verification steps fail
+  - fails if the production build, artifact upload, or deploy metadata verification fails
   - fails if the website repo workflow contract is incompatible
   - fails if dispatch is rejected or if production smoke verification does not observe the expected `deploy-metadata.json`
   - fails if Lighthouse collection, live PWA checks, or a release threshold fails

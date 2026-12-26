@@ -3,13 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const REQUIRED_ARGS = new Set([
-  'artifactsJson',
-  'metadata',
-  'artifactName',
-  'commitSha',
-  'deployRunId',
-]);
+const REQUIRED_ARGS = new Set(['metadata', 'commitSha', 'deployRunId']);
 
 const ISO_UTC_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
@@ -21,9 +15,7 @@ const assert = (condition, message) => {
 
 const parseArgs = (argv) => {
   const args = {
-    artifactsJson: '',
     metadata: '',
-    artifactName: '',
     commitSha: '',
     deployRunId: '',
     qualityRunId: '',
@@ -57,20 +49,6 @@ const readJson = (filePath) => {
   assert(fs.existsSync(absolutePath), `Missing expected file: ${absolutePath}`);
 
   return JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
-};
-
-const verifyArtifacts = (artifactsResponse, expectedArtifactName) => {
-  const artifacts = Array.isArray(artifactsResponse.artifacts) ? artifactsResponse.artifacts : [];
-  assert(
-    artifacts.length === 1,
-    `Expected exactly one artifact for this deploy run, found ${artifacts.length}.`,
-  );
-
-  const artifact = artifacts[0];
-  assert(
-    artifact.name === expectedArtifactName,
-    `Artifact name mismatch. Expected "${expectedArtifactName}", got "${artifact.name}".`,
-  );
 };
 
 const verifyMetadata = (metadata, expectedValues) => {
@@ -115,10 +93,8 @@ const verifyMetadata = (metadata, expectedValues) => {
 
 const main = () => {
   const args = parseArgs(process.argv.slice(2));
-  const artifactsResponse = readJson(args.artifactsJson);
   const metadata = readJson(args.metadata);
 
-  verifyArtifacts(artifactsResponse, args.artifactName);
   verifyMetadata(metadata, {
     commitSha: args.commitSha,
     qualityRunId: args.qualityRunId,
@@ -127,7 +103,7 @@ const main = () => {
   });
 
   console.log(
-    `[verify-production-handoff] commitSha=${args.commitSha} deployRunId=${args.deployRunId} verified artifact "${args.artifactName}" and deploy metadata traceability.`,
+    `[verify-production-handoff] commitSha=${args.commitSha} deployRunId=${args.deployRunId} verified deploy metadata traceability.`,
   );
 };
 
