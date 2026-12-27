@@ -185,15 +185,14 @@
 
   .new-entry-nav__menu-button {
     position: absolute;
-    /* Stays clear of the item's center, which must keep opening New on 320px screens. */
-    top: -0.4rem;
-    right: -0.25rem;
+    /* Attached to the icon's corner; the item's center must keep opening New on 320px screens. */
+    top: -0.5rem;
+    left: calc(50% + 0.4rem);
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    padding: 0;
+    align-items: flex-start;
+    width: min(2.25rem, 50% - 0.15rem);
+    height: 2.25rem;
+    padding: 0.6rem 0 0;
     border: none;
     background: transparent;
     cursor: pointer;
