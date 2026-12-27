@@ -56,7 +56,11 @@ When Microsoft reports an invalid `redirect_uri`:
    host, case-sensitive path, and trailing slash.
 4. Do not use `http://127.0.0.1:5173/`, Vite preview ports such as `http://localhost:4173/`, a
    retired subdomain, or the removed `/webapp/` route unless that exact URI is deliberately added.
-5. For an old installed PWA, clear the site's data or uninstall it, open the canonical URL in the
+5. Check for a leading `www.`; Chrome hides it in the address bar. `http://jon2050.de/conspectus/`
+   redirects to `https://www.jon2050.de/conspectus/`, which is deliberately not registered. The app
+   moves to the address without `www.` on start, but an app already installed from
+   `www.` must be removed and installed again from `https://jon2050.de/conspectus/`.
+6. For an old installed PWA, clear the site's data or uninstall it, open the canonical URL in the
    browser, confirm the current footer identity, and install again before retesting.
 
 On 2026-07-21, the live main preview reached Microsoft's account sign-in page with its expected

@@ -1,6 +1,6 @@
 import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';
-import { RuntimeEnvError, loadRuntimeEnv } from '@shared';
+import { RuntimeEnvError, loadRuntimeEnv, resolveCanonicalAppUrl } from '@shared';
 import { registerServiceWorkerUpdates } from './features/app-shell/serviceWorkerUpdateRegistration';
 import { syncRootDocumentLanguage } from './i18n';
 import './app.css';
@@ -39,8 +39,13 @@ const resolveStartupErrorMessage = (error: unknown): string => {
 let app: ReturnType<typeof mount> | undefined;
 
 try {
+  const canonicalUrl = resolveCanonicalAppUrl(window.location.href);
   // The production host cannot send `frame-ancestors`, so a framed document never starts the app.
-  if (window.self === window.top) {
+  if (window.self !== window.top) {
+    console.error('Conspectus Mobile does not run inside a frame.');
+  } else if (canonicalUrl !== null) {
+    window.location.replace(canonicalUrl);
+  } else {
     syncRootDocumentLanguage();
     loadRuntimeEnv();
     registerServiceWorkerUpdates(registerSW);
@@ -48,8 +53,6 @@ try {
     app = mount(App, {
       target: appRoot,
     });
-  } else {
-    console.error('Conspectus Mobile does not run inside a frame.');
   }
 } catch (error) {
   console.error('App startup failed.', error);

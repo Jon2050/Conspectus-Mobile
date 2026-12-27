@@ -39,6 +39,7 @@ export interface CreateAuthClientOptions {
   readonly msalInstance?: MsalInstance;
   readonly sessionResumeStore?: AuthSessionResumeStore;
   readonly redirectStartPageResolver?: () => string;
+  readonly isOnline?: () => boolean;
 }
 
 class AuthClientError extends Error {
@@ -62,7 +63,7 @@ const INTERACTION_REQUIRED_CODES = new Set<string>([
   InteractionRequiredAuthErrorCodes.nativeAccountUnavailable,
   InteractionRequiredAuthErrorCodes.noTokensFound,
   InteractionRequiredAuthErrorCodes.refreshTokenExpired,
-  InteractionRequiredAuthErrorCodes.uxNotAllowed,
+  InteractionRequiredAuthErrorCodes.uiNotAllowed,
   BrowserAuthErrorCodes.authRequestNotSetError,
   BrowserAuthErrorCodes.blockIframeReload,
   BrowserAuthErrorCodes.emptyResponse,
@@ -71,6 +72,7 @@ const INTERACTION_REQUIRED_CODES = new Set<string>([
   BrowserAuthErrorCodes.interactionInProgressCancelled,
   BrowserAuthErrorCodes.noTokenRequestCacheError,
   BrowserAuthErrorCodes.timedOut,
+  BrowserAuthErrorCodes.userCancelled,
 ]);
 
 const NETWORK_ERROR_CODES = new Set<string>([
@@ -87,6 +89,10 @@ const extractErrorCode = (error: unknown): string | null => {
   const errorCode = (error as { errorCode?: unknown }).errorCode;
   return typeof errorCode === 'string' ? errorCode : null;
 };
+
+/** Coming back from the Microsoft page with the back button is a choice, not a failure. */
+const isUserCancellation = (error: unknown): boolean =>
+  extractErrorCode(error) === BrowserAuthErrorCodes.userCancelled;
 
 const extractErrorMessage = (error: unknown): string | null => {
   if (error instanceof Error) {
@@ -219,6 +225,10 @@ export const createMsalConfiguration = (clientId: string, redirectUri: string): 
   cache: {
     cacheLocation: BrowserCacheLocation.LocalStorage,
   },
+  system: {
+    // Phones have no platform broker; looking for one only delays every start.
+    allowPlatformBroker: false,
+  },
 });
 
 const createDefaultMsalInstance = (): MsalInstance => {
@@ -250,6 +260,7 @@ export const createAuthClient = (options: CreateAuthClientOptions = {}): AuthCli
   const sessionResumeStore = options.sessionResumeStore ?? createAuthSessionResumeStore();
   const redirectStartPageResolver =
     options.redirectStartPageResolver ?? (() => window.location.href);
+  const isOnline = options.isOnline ?? (() => navigator.onLine);
   let isInitialized = false;
 
   const resolveMsalInstance = (): MsalInstance => {
@@ -322,10 +333,18 @@ export const createAuthClient = (options: CreateAuthClientOptions = {}): AuthCli
         }
 
         const resumeRecord = sessionResumeStore.read();
-        if (
-          resumeRecord === null ||
-          !sessionResumeStore.claimAttempt(resumeRecord.homeAccountId, 'session_resume')
-        ) {
+        if (resumeRecord === null) {
+          return;
+        }
+        if (!isOnline()) {
+          // A redirect would end on the browser's offline page; the shell retries once online.
+          isInitialized = false;
+          throw new AuthClientError(
+            'network_error',
+            'Session restoration requires a network connection.',
+          );
+        }
+        if (!sessionResumeStore.claimAttempt(resumeRecord.homeAccountId, 'session_resume')) {
           return;
         }
 
@@ -380,6 +399,7 @@ export const createAuthClient = (options: CreateAuthClientOptions = {}): AuthCli
       try {
         await resolveMsalInstance().loginRedirect(signInRequest);
       } catch (error) {
+        if (isUserCancellation(error)) return;
         throw normalizeAuthError(error, 'Sign-in failed.');
       }
     },
@@ -443,6 +463,7 @@ export const createAuthClient = (options: CreateAuthClientOptions = {}): AuthCli
       try {
         await resolvedMsalInstance.acquireTokenRedirect(reauthenticationRequest);
       } catch (error) {
+        if (isUserCancellation(error)) return;
         throw normalizeAuthError(error, 'Re-authentication failed.');
       }
     },
