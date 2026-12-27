@@ -107,6 +107,12 @@ Authentication behavior:
    expires, attempt one promptless redirect recovery while preserving the requesting route.
 5. Keep the existing explicit sign-in or reauthentication action as the fallback when Microsoft
    cannot restore the session without user interaction.
+6. Never redirect while offline. The shell shows the offline message and repeats the startup as soon
+   as the connection returns.
+
+The app runs on one origin per channel. The web host also answers under `www.`, which is not a
+registered redirect URI and would have separate storage, so `main.ts` moves to the address without
+`www.` before anything else starts.
 
 The app-owned restoration record contains only the MSAL home-account ID, login hint, and expiry;
 access, refresh, and ID tokens remain owned by MSAL and are never copied into app storage. Explicit
@@ -384,8 +390,9 @@ detector or persistent receipt fingerprint is claimed. The image limits bound so
 dimensions, not peak decoder memory or OCR legibility. Provider and physical-device qualification
 are tracked separately in [the AP4 evidence record](reviews/2026-10-20-ap4-receipt-qualification.md).
 
-The receipt workflow privacy boundary disclosed before use is that stage 1 sends the image to OpenRouter and a routed vision provider, while
-stage 2 sends only the extracted receipt data to OpenRouter and a routed text provider. Provider
+Stage 1 sends the receipt image to OpenRouter and a routed vision provider, while stage 2 sends only
+the extracted receipt data to OpenRouter and a routed text provider. Settings summarizes this in
+plain words under `AI features`. Provider
 logging, retention, and training policies vary. The app does not force ZDR or no-data-collection
 routing because that would remove eligible free endpoints; stricter OpenRouter account settings and
 guardrails still apply.

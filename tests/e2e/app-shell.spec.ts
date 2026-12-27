@@ -1367,6 +1367,38 @@ test('shows a startup sync error when offline without a cached DB', async ({ pag
   expect(await getGraphDownloadCallCount(page)).toBe(0);
 });
 
+test('repeats a startup that failed offline as soon as the connection returns', async ({
+  page,
+}) => {
+  await installReadyAddTransferTestDb(page);
+  await page.addInitScript(() => {
+    const testWindow = window as unknown as {
+      __CONSPECTUS_AUTH_CLIENT__: { initialize: () => Promise<void> };
+    };
+    const authClient = testWindow.__CONSPECTUS_AUTH_CLIENT__;
+    const initialize = authClient.initialize;
+    let isOffline = true;
+    window.addEventListener('online', () => (isOffline = false), { capture: true });
+    authClient.initialize = async () => {
+      if (isOffline) throw { code: 'network_error', message: 'Mock offline startup.' };
+      await initialize();
+    };
+  });
+
+  await page.goto(appPath('#/accounts'));
+  await expect(page.getByTestId('database-recovery')).toContainText(
+    'An internet connection is required to load the database.',
+  );
+  await expect(page.getByTestId('stale-token-recovery')).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(page.getByTestId('route-accounts')).toBeVisible();
+  await expect(page.getByTestId('database-recovery')).toHaveCount(0);
+});
+
 test('triggers a fresh sync after a successful DB file selection', async ({ page }) => {
   await installMockAuthClient(page, {
     startAuthenticated: true,

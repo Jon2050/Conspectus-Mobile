@@ -179,6 +179,7 @@
   let appShellIsMounted = false;
   let selectedBindingHasEmitted = false;
   let hasPerformedInitialSync = false;
+  let startupWaitsForNetwork = false;
   let lastRenderedRoute: AppRouteKey | null = null;
   let forceRefreshIsRunning = false;
   let authRecoveryIsPending = false;
@@ -535,6 +536,10 @@
     if (forceRefreshIsRunning || get(syncStateStore).state === 'syncing') {
       return;
     }
+    if (startupWaitsForNetwork) {
+      await runStartup();
+      return;
+    }
 
     forceRefreshIsRunning = true;
     try {
@@ -575,7 +580,9 @@
     }
   };
   const unsubscribeNetworkState = networkStateStore.subscribe((isOnline) => {
-    if (isOnline) settingsBackupController.retry();
+    if (!isOnline) return;
+    settingsBackupController.retry();
+    if (startupWaitsForNetwork) void runStartup();
   });
 
   const logStartupFreshnessDecision = (
@@ -602,79 +609,84 @@
     console.info('Startup freshness decision completed.', logDetails);
   };
 
-  onMount(() => {
-    appShellIsMounted = true;
-    let isMounted = true;
+  const runStartup = async (): Promise<void> => {
+    startupWaitsForNetwork = false;
     showLoadingPlaceholder = true;
     syncStateStore.reset();
-    document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
-
-    void (async () => {
-      const startupStart = performance.now();
-      // Preload sql.js WASM in parallel with startup auth and metadata network I/O.
-      void appSqlJsLoader.load().catch(() => undefined);
-      try {
-        await measurePhase('auth', initializeAppAuthClient);
-        if (!isMounted) return;
-        // Only now is the original URL back after a sign-in redirect; purge abandoned shares.
-        const startupRequest = readAddRequest();
-        if (startupRequest?.mode !== 'receipt' || !startupRequest.hasSharedFile) {
-          void discardSharedReceipt();
-        }
-        const authSession = resolveAppAuthClient().getSession();
-        syncSelectedDriveItemBindingStoreAtStartup(authSession, appSelectedDriveItemBindingStore);
-      } catch (error) {
-        console.warn('Auth bootstrap initialization failed at app-shell startup.', error);
-        if (!isMounted) return;
-        appSelectedDriveItemBindingStore.setActiveAccountId(null);
-        syncStateStore.setError($_('sync.failure.auth'), { branch: 'online_auth_expired' });
+    const startupStart = performance.now();
+    // Preload sql.js WASM in parallel with startup auth and metadata network I/O.
+    void appSqlJsLoader.load().catch(() => undefined);
+    try {
+      await measurePhase('auth', initializeAppAuthClient);
+      if (!appShellIsMounted) return;
+      // Only now is the original URL back after a sign-in redirect; purge abandoned shares.
+      const startupRequest = readAddRequest();
+      if (startupRequest?.mode !== 'receipt' || !startupRequest.hasSharedFile) {
         void discardSharedReceipt();
-        showLoadingPlaceholder = false;
-        return;
       }
-
-      if (!isMounted) {
-        return;
+      const authSession = resolveAppAuthClient().getSession();
+      syncSelectedDriveItemBindingStoreAtStartup(authSession, appSelectedDriveItemBindingStore);
+    } catch (error) {
+      console.warn('Auth bootstrap initialization failed at app-shell startup.', error);
+      if (!appShellIsMounted) return;
+      appSelectedDriveItemBindingStore.setActiveAccountId(null);
+      startupWaitsForNetwork = (error as { code?: unknown }).code === 'network_error';
+      if (startupWaitsForNetwork) {
+        syncStateStore.setError($_('sync.failure.offline'), { branch: 'offline_unsupported' });
+      } else {
+        syncStateStore.setError($_('sync.failure.auth'), { branch: 'online_auth_expired' });
       }
+      void discardSharedReceipt();
+      showLoadingPlaceholder = false;
+      return;
+    }
 
-      hasPerformedInitialSync = true;
-      const binding = get(appSelectedDriveItemBindingStore);
-      await performSync(binding);
-      if (isMounted) {
-        // Automatic session recovery decides about the shared receipt itself.
-        if (
-          !appDatabaseSession.hasRuntime() &&
-          get(syncStateStore).branch !== 'online_auth_expired'
-        ) {
-          void discardSharedReceipt();
-        }
-        showLoadingPlaceholder = false;
-        // Runs in the background, only after the database decision that startup waits for.
-        settingsBackupController.activateAccount(
-          resolveAppAuthClient().getSession().account?.homeAccountId ?? null,
-        );
-        await tick();
-        performance.measure('conspectus:first-data-decision', {
-          start: startupStart,
-          end: performance.now(),
+    if (!appShellIsMounted) {
+      return;
+    }
+
+    hasPerformedInitialSync = true;
+    const binding = get(appSelectedDriveItemBindingStore);
+    await performSync(binding);
+    if (appShellIsMounted) {
+      // Automatic session recovery decides about the shared receipt itself.
+      if (
+        !appDatabaseSession.hasRuntime() &&
+        get(syncStateStore).branch !== 'online_auth_expired'
+      ) {
+        void discardSharedReceipt();
+      }
+      showLoadingPlaceholder = false;
+      // Runs in the background, only after the database decision that startup waits for.
+      settingsBackupController.activateAccount(
+        resolveAppAuthClient().getSession().account?.homeAccountId ?? null,
+      );
+      await tick();
+      performance.measure('conspectus:first-data-decision', {
+        start: startupStart,
+        end: performance.now(),
+      });
+      if (
+        get(syncStateStore).state === 'synced' &&
+        ['accounts', 'transfers'].includes(currentRoute)
+      ) {
+        requestAnimationFrame(() => {
+          if (appShellIsMounted)
+            performance.measure('conspectus:first-data-frame', {
+              start: startupStart,
+              end: performance.now(),
+            });
         });
-        if (
-          get(syncStateStore).state === 'synced' &&
-          ['accounts', 'transfers'].includes(currentRoute)
-        ) {
-          requestAnimationFrame(() => {
-            if (isMounted)
-              performance.measure('conspectus:first-data-frame', {
-                start: startupStart,
-                end: performance.now(),
-              });
-          });
-        }
       }
-    })();
+    }
+  };
+
+  onMount(() => {
+    appShellIsMounted = true;
+    document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
+    void runStartup();
 
     return () => {
-      isMounted = false;
       document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
     };
   });

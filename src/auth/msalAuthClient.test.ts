@@ -234,6 +234,7 @@ describe('createAuthClient', () => {
       msalInstance: mockMsal.instance,
       sessionResumeStore: resumeHarness.store,
       redirectStartPageResolver: () => 'https://conspectus.local/#/accounts',
+      isOnline: () => true,
     });
 
     await client.initialize();
@@ -248,6 +249,26 @@ describe('createAuthClient', () => {
       homeAccountId: 'remembered-home',
       kind: 'session_resume',
     });
+  });
+
+  it('postpones the session resume while offline and performs it on the next attempt', async () => {
+    const resumeHarness = createResumeStoreHarness();
+    resumeHarness.store.save('remembered-home', 'remembered@example.com');
+    const mockMsal = createMockMsalInstance();
+    let isOnline = false;
+    const client = createAuthClient({
+      msalInstance: mockMsal.instance,
+      sessionResumeStore: resumeHarness.store,
+      redirectStartPageResolver: () => 'https://conspectus.local/#/accounts',
+      isOnline: () => isOnline,
+    });
+
+    await expect(client.initialize()).rejects.toMatchObject({ code: 'network_error' });
+    expect(mockMsal.loginRedirect).not.toHaveBeenCalled();
+
+    isOnline = true;
+    await client.initialize();
+    expect(mockMsal.loginRedirect).toHaveBeenCalledOnce();
   });
 
   it('does not automatically resume without a valid stored hint', async () => {
@@ -447,6 +468,21 @@ describe('createAuthClient', () => {
       scopes: [...AUTH_REQUEST_SCOPES],
       prompt: 'select_account',
     });
+  });
+
+  it('treats returning from the Microsoft page with the back button as no error', async () => {
+    const cancellation = { errorCode: BrowserAuthErrorCodes.userCancelled };
+    const mockMsal = createMockMsalInstance({
+      initialActiveAccount: createAccount('active@example.com', 'active-home'),
+      loginRedirectError: cancellation,
+      redirectError: cancellation,
+    });
+    const client = createAuthClient({ msalInstance: mockMsal.instance });
+
+    await client.initialize();
+
+    await expect(client.signIn()).resolves.toBeUndefined();
+    await expect(client.reauthenticate('https://conspectus.local/')).resolves.toBeUndefined();
   });
 
   it('re-authenticates the active account and returns to the requesting app screen', async () => {

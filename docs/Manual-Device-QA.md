@@ -379,7 +379,8 @@ Scenarios that expect an unbound app must decline the restore offer or start wit
 1. Start with a OneDrive that has no `/Apps` folder. Select the database, save a template and an OpenRouter
    key, and change the startup tab. Settings shows a recent backup and OneDrive contains
    `/Apps/Conspectus Mobile/settings.json`.
-2. Remove the installed app, install it again and sign in. Accept the restore offer. The database opens
+2. Remove the installed app, open `www.jon2050.de/conspectus` in the browser, confirm that it moves to
+   `jon2050.de/conspectus/`, install the app again and sign in. Accept the restore offer. The database opens
    without selecting a file, and template, startup tab and OpenRouter settings are back.
 3. Sign in with the same account on the other platform and restore there. Add one template on each device.
    After both backups the file contains both templates.
