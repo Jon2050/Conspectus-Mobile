@@ -49,7 +49,7 @@ const options: AddTransferOptionsState = {
 const fields = (name: string) => ({
   name,
   date: '2024-10-04',
-  amount: '1,25�',
+  amount: '1,25€',
   fromAccountId: 3,
   toAccountId: 2,
   category1Id: 1,

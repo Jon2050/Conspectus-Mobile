@@ -262,7 +262,7 @@ test('explains a missing receipt setup and allows switching to manual entry', as
   await openQuickEntryMenu(page);
   await page.getByTestId('new-entry-receipt').click();
   await expect(page.getByTestId('add-transfer-form-error')).toContainText(
-    'Beleg-KI ist nicht vollständig eingerichtet',
+    'KI ist nicht vollständig eingerichtet',
   );
   let fileChooserOpened = false;
   page.on('filechooser', () => (fileChooserOpened = true));

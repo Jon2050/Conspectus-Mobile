@@ -192,7 +192,7 @@
         "invalid_dimensions": "The photo has invalid dimensions. Take a new photo.",
         "encode_failed": "The photo could not be prepared safely. Take a new photo.",
         "output_too_large": "The prepared photo is still too large. Take a new photo at a lower resolution.",
-        "configuration_unavailable": "Receipt AI is not fully configured. Check the API key and both models in Settings.",
+        "configuration_unavailable": "The AI features are not fully configured. Check the API key and both models in Settings.",
         "stage_one_failed": "Receipt analysis failed. Start again with a new photo.",
         "pdf_encrypted": "This PDF is password-protected. Remove the protection or use a screenshot of the receipt.",
         "pdf_too_many_pages": "This PDF has more than 4 pages. Use a screenshot of the pages containing the receipt.",
@@ -205,10 +205,10 @@
         "shared_unavailable": "The shared file is no longer available. Please share it again."
       },
       "analysisErrors": {
-        "model_unavailable_extraction": "The vision model or its endpoint is unavailable. Select another vision model in Receipt AI settings.",
-        "model_unavailable_derivation": "The text model or its endpoint is unavailable. Select another text model in Receipt AI settings.",
-        "model_unavailable": "The selected model or its endpoint is unavailable. Select another model for the failed step in Receipt AI settings.",
-        "auth_error": "OpenRouter rejected the API key or permission. Check Receipt AI settings and start with a new photo.",
+        "model_unavailable_extraction": "The vision model or its endpoint is unavailable. Select another vision model in AI settings.",
+        "model_unavailable_derivation": "The text model or its endpoint is unavailable. Select another text model in AI settings.",
+        "model_unavailable": "The selected model or its endpoint is unavailable. Select another model for the failed step in AI settings.",
+        "auth_error": "OpenRouter rejected the API key or permission. Check AI settings and start with a new photo.",
         "rate_limited": "OpenRouter is currently rate limiting requests. Wait, then start with a new photo.",
         "network_error": "OpenRouter could not be reached. Check the connection and start with a new photo.",
         "timeout": "OpenRouter did not respond in time. Start with a new photo.",
@@ -324,7 +324,7 @@
   "settings": {
     "sections": {
       "database": "Database",
-      "receiptScanning": "Receipt scanning",
+      "aiFeatures": "AI features",
       "display": "Display & startup",
       "templates": "Transfer templates",
       "backup": "Backup"
@@ -339,7 +339,7 @@
       "transfersSummaryHelp": "Values always reflect the full selected month."
     },
     "title": "Settings",
-    "description": "Manage OneDrive access, local data, and account-scoped receipt AI settings.",
+    "description": "Manage OneDrive access, local data, and AI features.",
     "safety": {
       "heading": "Protect your data",
       "warning": "Close the desktop app before using Conspectus Mobile. Never use both apps at the same time.",
@@ -364,26 +364,23 @@
     },
     "openRouter": {
       "heading": "Receipt scan and dictation with OpenRouter",
-      "description": "Use your own OpenRouter key and choose the models for receipt reading, transfer creation and dictation.",
+      "description": "Add your OpenRouter key and choose the models for receipts, transfers and dictation.",
       "privacy": {
-        "heading": "Privacy and changing availability",
-        "localKey": "Your API key is stored in this browser and in the settings backup in your OneDrive. Anyone with access to that file can read it. A browser-stored key is accessible to anyone or any malicious script with access to this browser profile; it is not protected like a server-held secret.",
-        "stageOne": "Stage 1 sends the receipt image to OpenRouter and a routed vision provider.",
-        "stageTwo": "Stage 2 sends only the extracted receipt data to OpenRouter and a routed text provider; it does not send the image again.",
-        "providerPolicies": "OpenRouter and routed-provider logging, retention, and training policies vary. Free models can disappear or become paid at any time.",
-        "routing": "Conspectus does not force Zero Data Retention or no-data-collection routing. Stricter privacy settings and guardrails configured in your OpenRouter account still apply.",
-        "catalogOnly": "Saving these settings or loading the catalog sends no receipt, extraction result, Conspectus database, accounts, categories, balances, or transfer history."
+        "heading": "Good to know",
+        "sentData": "Receipt photos or dictations and account and category names are sent to OpenRouter and the model provider. Balances and past transfers are not.",
+        "keyStorage": "The API key is stored in readable form in this app and in the backup in your OneDrive.",
+        "availability": "Free models can disappear or become paid. Simply choose another one then."
       },
       "key": {
         "label": "OpenRouter API key",
         "replaceLabel": "New OpenRouter API key",
         "placeholder": "Enter your OpenRouter API key",
-        "help": "The key is sent only in the Authorization header. After validation it is never shown again in plaintext.",
+        "help": "The key is not shown here again after saving.",
         "configured": "API key configured",
         "save": "Save and validate key",
         "replace": "Replace and validate key",
         "validating": "Validating key...",
-        "delete": "Delete key and receipt AI settings"
+        "delete": "Delete key and AI settings"
       },
       "status": {
         "keyNeeded": "Add and validate an API key to load current model choices.",
@@ -394,7 +391,7 @@
         "networkError": "The OpenRouter catalog could not be reached. Check the connection and retry.",
         "providerError": "OpenRouter could not provide the model catalog. Retry later.",
         "invalidResponse": "OpenRouter returned an unreadable model catalog. Retry later.",
-        "storageError": "The validated receipt AI settings could not be stored on this device.",
+        "storageError": "The validated AI settings could not be stored on this device.",
         "retry": "Retry catalog validation"
       },
       "models": {
@@ -405,7 +402,7 @@
         "placeholder": "Select a compatible model",
         "noVisionModels": "No compatible image-input and text-output model is currently available.",
         "noTransferModels": "No compatible text model is currently available.",
-        "filterHelp": "The lists contain compatible models with the required image or text capabilities from your OpenRouter catalog.",
+        "filterHelp": "The lists show only suitable models from your OpenRouter catalog.",
         "transcriptionLabel": "Speech model for dictation",
         "noTranscriptionModels": "No suitable speech model is currently available. A saved selection is kept while the catalog cannot be loaded.",
         "free": "free"
@@ -425,8 +422,8 @@
         "reset": "Reset to current default"
       },
       "configuration": {
-        "ready": "Receipt AI configuration is ready.",
-        "notReady": "Receipt AI configuration is not ready. Validate the key, select both models, and provide grouping rules."
+        "ready": "The AI configuration is ready.",
+        "notReady": "The AI configuration is not ready. Validate the key, select both models, and provide grouping rules."
       }
     },
     "db": {
@@ -461,7 +458,7 @@
     "reset": {
       "button": "Reset local app data",
       "title": "Reset local app data?",
-      "description": "This clears the local DB file binding, cached app data, transfer templates, and OpenRouter receipt AI settings on this device. Your Microsoft sign-in and the backup in OneDrive are preserved.",
+      "description": "This clears the local DB file binding, cached app data, transfer templates, and AI settings on this device. Your Microsoft sign-in and the backup in OneDrive are preserved.",
       "status": "Resetting local app data...",
       "cancel": "Cancel",
       "confirm": "Confirm reset"

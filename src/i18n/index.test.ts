@@ -1,7 +1,16 @@
 // Verifies app locale bootstrap helpers that affect document-level accessibility metadata.
 import { afterEach, describe, expect, it } from 'vitest';
 import { locale } from 'svelte-i18n';
+import de from './de.json';
+import en from './en.json';
 import { syncRootDocumentLanguage, toRootDocumentLanguage } from './index';
+
+it.each([
+  ['de', de],
+  ['en', en],
+])('has no broken characters in the %s texts', (_, texts) => {
+  expect(JSON.stringify(texts)).not.toContain('\uFFFD');
+});
 
 describe('i18n document language sync', () => {
   afterEach(() => {

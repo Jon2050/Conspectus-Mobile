@@ -29,7 +29,7 @@ A separate Home Screen icon needs an Apple Shortcut:
    `https://jon2050.de/conspectus/#/add?mode=receipt&preselectLast=1`. For the first transfer template, use
    `#/add?templateIndex=0`.
 2. Give it a name and icon, then choose Add to Home Screen.
-3. Start it once and set up the app there: sign in, select the database and configure Receipt AI.
+3. Start it once and set up the app there: sign in, select the database and configure the AI features.
    The account is preselected after the first receipt has been saved.
 
 Limits: the shortcut opens Safari, whose data is separate from the installed app, hence the second
@@ -52,7 +52,7 @@ Android share-sheet entry belong to the installation:
 - **iOS** keeps the icon until the app is removed and added again. Each Home Screen app has its own
   storage. Before removing the old app, check in Settings under Backup that the last backup is recent.
   After signing in to the new app, accept the offer to restore your settings; database selection,
-  templates and Receipt AI settings return from your OneDrive. iOS offers neither long-press shortcuts
+  templates and AI settings return from your OneDrive. iOS offers neither long-press shortcuts
   nor a share-sheet entry for web apps.
 
 ## Non-Goals (MVP)
