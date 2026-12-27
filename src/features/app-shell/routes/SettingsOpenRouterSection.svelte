@@ -114,12 +114,9 @@
 
   <aside class="openrouter-settings__privacy" data-testid="openrouter-privacy-disclosure">
     <h4>{$_('settings.openRouter.privacy.heading')}</h4>
-    <p>{$_('settings.openRouter.privacy.localKey')}</p>
-    <p>{$_('settings.openRouter.privacy.stageOne')}</p>
-    <p>{$_('settings.openRouter.privacy.stageTwo')}</p>
-    <p>{$_('settings.openRouter.privacy.providerPolicies')}</p>
-    <p>{$_('settings.openRouter.privacy.routing')}</p>
-    <p>{$_('settings.openRouter.privacy.catalogOnly')}</p>
+    <p>{$_('settings.openRouter.privacy.sentData')}</p>
+    <p>{$_('settings.openRouter.privacy.keyStorage')}</p>
+    <p>{$_('settings.openRouter.privacy.availability')}</p>
   </aside>
 
   {#if state.hasStoredApiKey}

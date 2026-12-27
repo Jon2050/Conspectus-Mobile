@@ -20,7 +20,7 @@ export const appPath = (suffix = ''): string => `${APP_BASE_PATH}${suffix}`;
 export const expandSettingsSections = async (page: Page): Promise<void> => {
   if (!page.url().endsWith('#/settings')) return;
   await page.getByTestId('settings-account-section').locator('summary').waitFor();
-  for (const id of ['account', 'safety', 'display', 'build', 'database', 'receipt', 'backup']) {
+  for (const id of ['account', 'safety', 'display', 'build', 'database', 'ai', 'backup']) {
     const section = page.getByTestId(`settings-${id}-section`);
     if ((await section.count()) && (await section.getAttribute('open')) === null) {
       await section.locator(':scope > summary').click();

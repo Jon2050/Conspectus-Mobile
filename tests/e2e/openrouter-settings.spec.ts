@@ -270,10 +270,7 @@ test('validates a write-only key, displays blended price and AA score, and confi
   await expect(visionSelect.locator('option')).toHaveCount(1);
   await expect(page.getByTestId('openrouter-transfer-prompt-field')).toHaveCount(0);
   await expect(page.getByTestId('openrouter-privacy-disclosure')).toContainText(
-    'Stage 1 sends the receipt image',
-  );
-  await expect(page.getByTestId('openrouter-privacy-disclosure')).toContainText(
-    'does not force Zero Data Retention',
+    'are sent to OpenRouter',
   );
 
   await page.getByTestId('openrouter-api-key-input').fill(apiKey);

@@ -577,10 +577,7 @@
         <SettingsDatabaseBrowser {bindingState} {handleOpenFolderClick} {handleSelectFileClick} />
       {/if}
     </SettingsSection>
-    <SettingsSection
-      title={$_('settings.sections.receiptScanning')}
-      testId="settings-receipt-section"
-    >
+    <SettingsSection title={$_('settings.sections.aiFeatures')} testId="settings-ai-section">
       <SettingsOpenRouterSection controller={openRouterController} />
     </SettingsSection>
     {#if state.session.account !== null && bindingState.selectedBinding !== null}

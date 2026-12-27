@@ -23,7 +23,7 @@ test('starts every settings section collapsed and keeps each section independent
   const database = page.getByTestId('settings-database-section');
   await database.locator('summary').click();
   await expect(page.getByTestId('binding-status-message')).toBeVisible();
-  const receipt = page.getByTestId('settings-receipt-section');
+  const receipt = page.getByTestId('settings-ai-section');
   await receipt.locator('summary').click();
   await expect(page.getByTestId('openrouter-settings')).toBeVisible();
   await database.locator('summary').click();
